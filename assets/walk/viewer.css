@@ -1,0 +1,64 @@
+html,body,main {background:transparent; overflow:hidden}
+body>header,#tools,.info,#zones,#editor,#walkFull,#savebox {display:none!important}
+body.inside main{background:#eeeae2}
+html,button,select {font-family:"Pretendard","Apple SD Gothic Neo",system-ui,sans-serif}
+#static {object-fit:contain}
+canvas {filter:drop-shadow(0px 16px 12px #313e3929) drop-shadow(1px 3px 2px #24352e15)}
+#mapNames {z-index:1}
+#mapNames .plan-area {
+  position:absolute;pointer-events:auto;display:grid;place-items:center;padding:0;
+  min-width:0;min-height:0;border:1.5px solid #007454;box-shadow:inset 0 0 0 1px #ffffffab;
+  background:#00886415;color:white;font-size:12px;font-weight:760;cursor:pointer;
+  border-radius:3px;text-shadow:0 1px 3px #002e21;isolation:isolate
+}
+#mapNames .plan-area:not(:empty)::before {content:"";position:absolute;z-index:-1;background:#006345;width:20px;height:20px;border-radius:50%}
+#mapNames .plan-area:is(:hover,:focus-visible,[aria-pressed=true]) {background:#00b58454;outline:2px solid #00694e}
+#mapNames .plan-area[hidden] {display:none}
+#mapNames .bench-cell {
+  pointer-events:auto;position:absolute;box-sizing:border-box;min-height:0;
+  border:2px solid #156957ce;outline:1px solid #ffffffc9;outline-offset:-3px;
+  border-radius:5px;background:transparent;padding:0;cursor:pointer;
+}
+#mapNames .bench-cell:hover,#mapNames .bench-cell:focus-visible {background:#7fffd42b;box-shadow:inset 0 0 0 3px #00ae86}
+#mapNames .bench-cell[aria-pressed=true] {border-color:#006448;box-shadow:inset 0 0 0 3px #25e2af;background:#10a77c26}
+body:has(.bench-cell:not([hidden])) canvas {cursor:default}
+.roomPin {
+  display:inline-flex;align-items:center;justify-content:center;
+  transform:translate(-50%,calc(-100% - 12px));
+  background:#183e35f7;border:1px solid #ffffff60;color:#fff;
+  padding:6px 11px;border-radius:8px;height:auto;min-height:29px;
+  font-size:12px;line-height:1.24;letter-spacing:-.01em;
+  box-shadow:0 3px 8px #0b211e25,0 1px 2px #14312826;cursor:pointer;
+}
+.roomPin::before,.roomPin::after {content:"";position:absolute;left:50%;transform:translateX(-50%);pointer-events:none}
+.roomPin::before {top:100%;width:1px;height:11px;background:#183e35}
+.roomPin::after {top:calc(100% + 8px + var(--rise,0px));left:calc(50% + var(--anchor,0px));height:6px;width:6px;border-radius:50%;background:#1c8468;border:2px solid white;box-shadow:0 1px 4px #1116}
+.roomPin::before {height:calc(12px + var(--rise,0px));transform:skewX(var(--angle,0deg));transform-origin:top}
+.roomPin:hover,.roomPin.current {color:white;background:#007e5a;border-color:white;z-index:1}
+.roomPin.target {max-width:200px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;z-index:2;line-height:1.45}
+.roomPin.current::after {background:#19b987;box-shadow:0 0 0 5px #3ace9466}
+.roomPin:focus-visible {outline:3px solid #00ad79;outline-offset:2px}
+#settings {right:16px;top:68px;max-height:calc(100dvh - 90px);overflow:auto}
+.inside #stamp {top:16px;left:16px;max-width:calc(100% - 180px)}
+#walkHUD {bottom:87px;left:16px;max-width:calc(100% - 32px)}
+#walkPad {bottom:85px;left:16px}
+#walkHelp {display:none}
+@media (pointer:coarse) {#walkHUD{left:142px} }
+@media(max-width:690px) {
+  #settings{top:56px;right:10px;max-height:calc(100dvh - 122px)}
+  #settings label {height:34px}
+  #settings p{font-size:11px}
+  .roomPin {padding:4px 7px;min-height:23px;font-size:10px;border-radius:6px;transform:translate(-50%,calc(-100% - 7px))}
+  .roomPin::before{height:calc(7px + var(--rise,0px))}
+  .roomPin::after{top:calc(100% + 4px + var(--rise,0px));width:4px;height:4px}
+  .inside #stamp {left:8px;top:8px;max-width:calc(100% - 146px);padding:4px;gap:1px}
+  #stamp button{width:26px;padding:5px}
+  #num {display:none}
+  #stamp #spots {font-size:12px;width:100%;padding:5px 1px}
+  #walkPad {width:78px;height:78px;bottom:65px;left:10px}
+  #walkHUD {left:auto;right:10px;bottom:68px;max-width:calc(100% - 108px);padding:3px}
+  #walkHUD button{height:30px;padding:4px 7px;width:30px}
+  #walkHUD button span {display:none}
+  #walkHUD #travel {font-size:12px}
+  #tc{display:none}
+}

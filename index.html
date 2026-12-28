@@ -2,127 +2,50 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Lab Inventory Dashboard</title>
-  <link rel="stylesheet" href="./styles.css?v=project-none-20260529c" />
-  <link rel="stylesheet" href="./styles.mobile.patch.css?v=project-none-20260529c2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="충남대학교 시설환경원예학 연구실의 공간 기반 물품 관리 시스템" />
+  <meta name="theme-color" content="#0d1715" />
+  <title>공간 맵 · GEH Lab</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./studio.css?v=20261216c" />
 </head>
-<body class="sidebar-open view-dashboard">
-  <div class="ambient-bg" aria-hidden="true">
-    <span class="orb orb-a"></span>
-    <span class="orb orb-b"></span>
-    <span class="orb orb-c"></span>
-  </div>
-
-  <button class="mobile-sidebar-toggle" id="mobileSidebarToggle" type="button" aria-label="메뉴 열기" aria-expanded="false">
-    <span data-icon="panel"></span>
-  </button>
-
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">LI</div>
-        <div class="brand-copy">
-          <strong>Lab Inventory</strong>
-          <span>공간 기반 물품 관리</span>
-        </div>
-      </div>
-
-      <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="왼쪽 메뉴 접기/펼치기">
-        <span data-icon="panel"></span>
+<body class="view-map theme-light">
+  <a class="skip-link" href="#mainContent">본문으로 바로가기</a>
+  <div class="workspace">
+    <header class="mast">
+      <button type="button" class="wordmark" data-view="map" aria-label="GEH Lab 공간 맵">
+        <span data-icon="brand"></span>GEH Lab
       </button>
-
-      <nav class="side-nav" aria-label="주요 메뉴">
-        <button class="nav-item active" type="button" data-view="dashboard" title="대시보드">
-          <span class="nav-icon" data-icon="dashboard"></span>
-          <span class="nav-label">대시보드</span>
-        </button>
-        <button class="nav-item" type="button" data-view="items" title="물품 목록">
-          <span class="nav-icon" data-icon="boxes"></span>
-          <span class="nav-label">물품 목록</span>
-        </button>
-        <button class="nav-item" type="button" data-view="map" title="공간 맵">
-          <span class="nav-icon" data-icon="map"></span>
-          <span class="nav-label">공간 맵</span>
-        </button>
-        <button class="nav-item" type="button" data-view="categories" title="분류 관리">
-          <span class="nav-icon" data-icon="tags"></span>
-          <span class="nav-label">분류</span>
-        </button>
-        <button class="nav-item" type="button" data-view="admin" title="관리자">
-          <span class="nav-icon" data-icon="shield"></span>
-          <span class="nav-label">관리자</span>
-        </button>
+      <nav class="sections" aria-label="주요 메뉴">
+        <button type="button" data-view="map" aria-current="page"><span data-icon="map"></span>공간 맵</button>
+        <button type="button" data-view="items"><span data-icon="boxes"></span>물품 목록</button>
+        <button type="button" data-view="dashboard"><span data-icon="dashboard"></span>대시보드</button>
+        <button type="button" data-view="categories"><span data-icon="tags"></span>분류</button>
+        <button type="button" data-view="admin"><span data-icon="shield"></span>관리자</button>
       </nav>
-
-      <div class="sidebar-footer">
-        <button class="sidebar-theme-btn" id="themeToggleSide" data-theme-toggle type="button" title="라이트/다크 모드 전환">
-          <span data-icon="sun">◐</span>
-          <span class="sidebar-theme-label" id="themeToggleSideText">라이트</span>
-        </button>
-        <div class="auth-mini">
-          <div class="auth-avatar" id="authAvatar">G</div>
-          <div class="auth-mini-copy">
-            <strong id="authMiniTitle">로그인 필요</strong>
-            <span id="authMiniSub">Google 계정으로 편집</span>
-          </div>
-        </div>
+      <div class="utilities">
+        <label class="lookup">
+          <span data-icon="search"></span>
+          <input id="searchInput" type="search" placeholder="전체 물품 검색" aria-label="전체 물품 검색" autocomplete="off" aria-controls="itemGrid" />
+          <kbd>/</kbd>
+        </label>
+        <button class="tool" id="themeToggle" type="button" aria-label="다크 모드로 전환"><span data-icon="moon"></span></button>
+        <button class="login" id="authBtn" type="button"><span data-icon="google"></span><span id="authBtnText">Google 로그인</span></button>
       </div>
-    </aside>
-
-    <main class="main-panel">
-      <header class="topbar">
-        <div class="page-title-block">
-          <span class="eyebrow">GEH Lab Inventory</span>
-          <h1 id="pageTitle">대시보드</h1>
+    </header>
+    <main id="mainContent" tabindex="-1">
+      <h1 class="sr-only" id="pageTitle">공간 맵</h1>
+      <section class="view-section" id="dashboardView" data-view-section="dashboard">
+        <div class="content-head">
+          <h2>대시보드</h2>
+          <button class="btn primary" type="button" data-view="items"><span data-icon="boxes"></span>물품 목록</button>
         </div>
-
-        <div class="top-actions">
-          <div class="global-search">
-            <span data-icon="search"></span>
-            <input id="searchInput" type="search" placeholder="물품명, 위치, 설명, 분류 검색" autocomplete="off" />
-          </div>
-          <button class="btn ghost theme-toggle" id="themeToggle" data-theme-toggle type="button" title="라이트/다크 모드 전환">
-            <span data-icon="sun">◐</span>
-            <span id="themeToggleText">라이트</span>
-          </button>
-          <button class="btn ghost" id="authBtn" type="button">
-            <span data-icon="google"></span>
-            <span id="authBtnText">Google 로그인</span>
-          </button>
-          <button class="btn primary editable-only" id="addItemBtn" type="button">
-            <span data-icon="plus"></span>
-            <span>물품 등록</span>
-          </button>
-        </div>
-      </header>
-
-      <section class="view-section active" id="dashboardView" data-view-section="dashboard">
-        <div class="hero-panel">
-          <div>
-            <span class="eyebrow">Inventory Control Center</span>
-            <h2>실험실·온실·창고 물품을 한 화면에서 관리</h2>
-            <p>왼쪽 탭으로 목록, 공간 맵, 분류 화면을 전환하고 관리자 로그인 후 물품과 공간을 등록·수정·삭제할 수 있습니다.</p>
-          </div>
-          <div class="hero-actions">
-            <button class="btn primary" type="button" data-view="map">
-              <span data-icon="map"></span>
-              <span>지도에서 보기</span>
-            </button>
-            <button class="btn ghost" type="button" data-view="items">
-              <span data-icon="boxes"></span>
-              <span>목록 보기</span>
-            </button>
-          </div>
-        </div>
-
         <div class="stat-grid" id="statGrid"></div>
 
         <div class="dashboard-grid">
           <article class="panel large-panel">
             <div class="panel-head">
               <div>
-                <span class="eyebrow">Space Map</span>
                 <h3>공간별 보관 현황</h3>
               </div>
               <button class="link-btn" type="button" data-view="map">전체 맵 열기</button>
@@ -133,7 +56,6 @@
           <article class="panel side-panel-card">
             <div class="panel-head">
               <div>
-                <span class="eyebrow">Attention</span>
                 <h3>확인 필요 물품</h3>
               </div>
             </div>
@@ -145,16 +67,17 @@
       <section class="view-section" id="itemsView" data-view-section="items">
         <div class="content-head">
           <div>
-            <span class="eyebrow">Inventory List</span>
             <h2>물품 목록</h2>
           </div>
-          <button class="btn primary editable-only" type="button" data-open-add>
-            <span data-icon="plus"></span>
-            <span>새 물품</span>
-          </button>
+          <button class="btn primary editable-only" type="button" id="addItemBtn"><span data-icon="plus"></span>새 물품</button>
         </div>
 
-        <div class="filter-panel">
+        <div class="filter-summary" id="filterSummary">
+          <button class="btn ghost" id="showFilters" type="button" aria-controls="filters" aria-expanded="false"><span data-icon="options"></span>필터</button>
+          <span id="activeFilterText"></span>
+          <button class="link-btn" id="clearFiltersBtn" type="button" hidden>초기화</button>
+        </div>
+        <div class="filter-panel" id="filters" hidden>
           <div class="filter-row">
             <span class="filter-label">보관 장소</span>
             <div class="chip-bar" id="locationFilterBar"></div>
@@ -169,36 +92,49 @@
           </div>
         </div>
 
-        <div class="list-meta" id="listMeta"></div>
+        <div id="placeMatches" hidden></div>
+        <div class="list-meta" id="listMeta" role="status" aria-live="polite"></div>
+        <div class="list-header" aria-hidden="true"><span></span><span>물품명 · 분류</span><span>보관 장소</span><span>과제</span><span>수량</span></div>
         <div class="item-grid" id="itemGrid"></div>
       </section>
 
-      <section class="view-section" id="mapView" data-view-section="map">
-        <div class="content-head">
-          <div>
-            <span class="eyebrow">Clickable Space Map</span>
-            <h2>공간 맵</h2>
-            <p>공간 블록을 클릭하면 해당 위치의 물품만 오른쪽 패널에 표시됩니다.</p>
+      <section class="view-section active" id="mapView" data-view-section="map">
+        <aside class="directory" aria-label="공간 탐색">
+          <div id="spaceHeading"></div>
+          <div id="mapDetailPanel"></div>
+          <footer class="sync-status" id="connectionStatus" role="status" data-state="preparing">
+            <span class="status-dot"></span><span id="connectionStatusText">물품 불러오는 중</span>
+          </footer>
+        </aside>
+        <article class="stage" id="spaceMap" aria-label="공간 맵">
+          <div class="site-switch float" role="group" aria-label="건물 선택" id="mapSpaceTabs">
+            <button data-site="greenhouse"><span data-icon="area0"></span>온실</button>
+            <button data-site="laboratory"><span data-icon="building"></span>농업생명과학대학</button>
           </div>
-          <button class="btn primary editable-only" type="button" data-open-location-modal>
-            <span data-icon="plus"></span>
-            <span>공간 추가</span>
-          </button>
-        </div>
-
-        <div class="map-layout">
-          <article class="panel map-panel">
-            <div class="map-space-tabs" id="mapSpaceTabs" aria-label="공간 빠른 선택"></div>
-            <div class="space-map" id="spaceMap"></div>
-          </article>
-          <aside class="panel map-detail-panel" id="mapDetailPanel"></aside>
-        </div>
+          <div class="stage-tools float">
+            <button class="tool" data-cam="options" title="보기 설정" aria-label="보기 설정"><span data-icon="options"></span></button>
+            <button class="tool" data-expand title="전체 화면" aria-label="전체 화면" aria-pressed="false"><span data-icon="walkFull"></span></button>
+          </div>
+          <div id="scene"></div>
+          <button class="target-link float" id="targetLink" hidden></button>
+          <div class="magnify float">
+            <button class="tool" data-cam="plus" title="확대" aria-label="확대"><span data-icon="plus"></span></button>
+            <button class="tool" data-cam="minus" title="축소" aria-label="축소"><span data-icon="minus"></span></button>
+            <button class="tool" data-cam="reset" title="시점 초기화" aria-label="시점 초기화"><span data-icon="reset"></span></button>
+          </div>
+          <div class="mode-switch float" role="group" aria-label="시점">
+            <button data-cam="bench" hidden>정면</button>
+            <button data-cam="orbit"><span data-icon="orbit"></span>3D</button>
+            <button data-cam="plan" aria-label="평면도"><span data-icon="plan"></span>평면도</button>
+            <button data-cam="inside" aria-label="걷기"><span data-icon="inside"></span>걷기</button>
+          </div>
+          <div class="gesture"><span data-icon="walkLook"></span><span id="gestureText">드래그로 회전 · 휠로 확대</span></div>
+        </article>
       </section>
 
       <section class="view-section" id="categoriesView" data-view-section="categories">
         <div class="content-head">
           <div>
-            <span class="eyebrow">Category Board</span>
             <h2>분류 현황</h2>
             <p>물품 등록/수정 화면에서 분류를 직접 추가하고 체크할 수 있습니다.</p>
           </div>
@@ -209,7 +145,6 @@
       <section class="view-section" id="adminView" data-view-section="admin">
         <div class="content-head">
           <div>
-            <span class="eyebrow">Admin Console</span>
             <h2>관리자</h2>
             <p>관리자 계정만 물품과 공간을 등록·수정·삭제할 수 있습니다. 일반 사용자는 읽기 전용입니다.</p>
           </div>
@@ -219,6 +154,11 @@
           </button>
         </div>
 
+        <div class="account-bar">
+          <span class="auth-avatar" id="authAvatar">G</span>
+          <div><strong id="authMiniTitle">로그인 필요</strong><span id="authMiniSub">Google 계정으로 편집</span></div>
+          <button class="btn ghost" id="adminPreviewToggle" type="button" aria-pressed="false"><span data-icon="shield"></span><span id="adminPreviewToggleText">관리자 미리보기</span></button>
+        </div>
         <div class="admin-grid">
           <article class="panel admin-status-panel" id="adminStatusPanel"></article>
           <article class="panel location-admin-panel">
@@ -236,11 +176,11 @@
   </div>
 
   <div class="modal-overlay" id="itemModal" aria-hidden="true">
-    <div class="modal-card item-modal-card" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+    <div class="modal-card item-modal-card" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" aria-describedby="itemModalDescription" tabindex="-1">
       <div class="modal-head">
         <div>
-          <span class="eyebrow">Item Detail</span>
           <h2 id="itemModalTitle">물품 상세</h2>
+          <p class="modal-description" id="itemModalDescription">물품 정보와 보관 상태를 확인하거나 수정합니다.</p>
         </div>
         <div class="modal-head-actions">
           <span class="readonly-badge" id="readOnlyBadge">읽기 전용</span>
@@ -279,7 +219,7 @@
         <div class="form-grid">
           <label class="field full">
             <span>물품 이름</span>
-            <input id="itemNameInput" type="text" placeholder="예: pH Meter" />
+            <input id="itemNameInput" type="text" placeholder="예: pH Meter" required aria-required="true" />
           </label>
 
           <label class="field">
@@ -289,15 +229,16 @@
 
           <label class="field">
             <span>세부 위치</span>
-            <input id="itemDetailLocationInput" type="text" placeholder="예: 3번 선반 / A-1" />
+            <input id="itemDetailLocationInput" type="text" placeholder="예: 3번 선반 / A-1" list="benchLocations" />
+            <datalist id="benchLocations"></datalist>
           </label>
 
           <label class="field">
             <span>수량</span>
             <div class="qty-control">
-              <button type="button" class="qty-btn editable-only" data-qty-delta="-1">−</button>
+              <button type="button" class="qty-btn editable-only" data-qty-delta="-1" aria-label="수량 1 감소">−</button>
               <input id="itemQtyInput" type="number" min="0" value="1" />
-              <button type="button" class="qty-btn editable-only" data-qty-delta="1">＋</button>
+              <button type="button" class="qty-btn editable-only" data-qty-delta="1" aria-label="수량 1 증가">＋</button>
             </div>
           </label>
 
@@ -324,6 +265,7 @@
 
       <div class="modal-footer">
         <button class="btn danger editable-only" id="deleteItemBtn" type="button">삭제</button>
+        <button class="btn ghost" id="locateItem" type="button" hidden><span data-icon="map"></span>지도에서 보기</button>
         <div class="footer-spacer"></div>
         <button class="btn ghost" type="button" data-close-modal="itemModal">닫기</button>
         <button class="btn primary editable-only" id="saveItemBtn" type="button">저장</button>
@@ -332,11 +274,11 @@
   </div>
 
   <div class="modal-overlay" id="locationModal" aria-hidden="true">
-    <div class="modal-card location-modal-card" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle">
+    <div class="modal-card location-modal-card" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle" aria-describedby="locationModalDescription" tabindex="-1">
       <div class="modal-head">
         <div>
-          <span class="eyebrow">Space Detail</span>
           <h2 id="locationModalTitle">공간 추가</h2>
+          <p class="modal-description" id="locationModalDescription">공간 계층과 위치 사진을 설정합니다.</p>
         </div>
         <button class="icon-btn" type="button" data-close-modal="locationModal" aria-label="닫기">
           <span data-icon="x"></span>
@@ -372,11 +314,11 @@
         <div class="form-grid">
           <label class="field">
             <span>공간 이름</span>
-            <input id="locationNameInput" type="text" placeholder="예: 배양실 / 시료보관실" />
+            <input id="locationNameInput" type="text" placeholder="예: 배양실 / 시료보관실" required aria-required="true" />
           </label>
           <label class="field">
             <span>대분류</span>
-            <input id="locationGroupInput" type="text" placeholder="예: 농업생명과학대학 / 온실 / KT&G" list="locationMajorSuggestions" />
+            <input id="locationGroupInput" type="text" placeholder="예: 농업생명과학대학 / 온실" list="locationMajorSuggestions" />
             <datalist id="locationMajorSuggestions"></datalist>
           </label>
           <label class="field">
@@ -447,7 +389,7 @@
   </div>
 
   <div class="modal-overlay" id="dialogModal" aria-hidden="true">
-    <div class="modal-card dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="modal-card dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogMessage" tabindex="-1">
       <h2 id="dialogTitle">알림</h2>
       <p id="dialogMessage">메시지</p>
       <div class="dialog-actions">
@@ -457,13 +399,12 @@
     </div>
   </div>
 
-  <button class="theme-fab" id="themeFab" data-theme-toggle type="button" aria-label="라이트/다크 모드 전환">
-    <span data-icon="sun" aria-hidden="true">◐</span>
-    <strong id="themeFabText">라이트</strong>
-  </button>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false" aria-label="작업 알림"></div>
 
-  <script src="./ui-fallback.js?v=hierarchy-major-tabs-20260529"></script>
-  <script defer src="./app.js?v=project-none-20260529c"></script>
-  <script defer src="./mobile-drawer.js?v=project-none-20260529c"></script>
+  <script defer src="./assets/walk/icons.js"></script>
+  <script defer src="./assets/walk/benches.js?v=20261216c"></script>
+  <script defer src="./assets/walk/greenhouse-zones.js?v=20261216c"></script>
+  <script defer src="./spaces.js?v=20261216c"></script>
+  <script defer src="./app.js?v=20261216c"></script>
 </body>
 </html>

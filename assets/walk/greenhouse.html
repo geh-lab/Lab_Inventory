@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GEH · 온실 1·2동 3D 걷기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;color:#182e2c;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.025em;background:#f4f6f5;overflow:hidden}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit;accent-color:#176953}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:transparent;border:0;font-size:14px;font-weight:550;white-space:nowrap;border-radius:9px;padding:0 13px;height:36px;touch-action:manipulation}button:hover{background:#e5ecea}button[aria-pressed=true]{color:white;background:#185648}button:focus-visible{outline:3px solid #59b693}button:disabled{opacity:.4;pointer-events:none}svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;flex-shrink:0}
+header{height:75px;padding:0 25px;background:#fff;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;border-bottom:1px solid #dce2de;z-index:5}
+.brand,.actions,.modes,.tools,.info,.brand>div{display:flex;align-items:center}.brand{gap:12px}.brand>svg{color:#166c57;width:34px;height:34px;stroke-width:1.5}.brand>div{align-items:start;flex-direction:column;gap:3px}.brand strong{font-size:18px;line-height:1.2}.brand small{font-size:11.5px;font-weight:500;color:#65746e}
+.modes{border:1px solid #e2e7e4;background:#f3f5f4;border-radius:13px;padding:3px;gap:2px}.modes button{min-width:84px}.modes svg{width:17px;height:17px}
+.actions{justify-content:end;gap:7px}.actions button{border:1px solid #dce4e0}
+main{display:flex;position:relative;flex:1;min-height:0;background:radial-gradient(ellipse at 48% 42%,#fdfefc,#eff2f0)}#view{min-width:0;flex:1;position:relative;overflow:hidden}
+canvas,#static{width:100%;height:100%;display:block;position:absolute;inset:0;object-fit:contain;touch-action:none;cursor:grab}
+canvas{filter:drop-shadow(2px 9px 9px #162e2b1c)}
+canvas:active{cursor:grabbing}body.inside canvas{filter:none}
+.tools{position:absolute;bottom:23px;right:22px;flex-direction:column;gap:4px;border:1px solid #d9e1dd;border-radius:13px;padding:4px;background:#fffffff5;box-shadow:0 3px 18px #243a310e}
+.tools button{padding:0;width:35px}.info{position:absolute;left:22px;bottom:23px;gap:9px;background:#ffffffef;padding:10px 14px;font-size:12px;font-weight:500;color:#445e54;border:1px solid #dce4df;border-radius:12px;pointer-events:none}
+#stamp{position:absolute;top:21px;left:22px;border-radius:13px;background:#173a33e8;color:#fff;display:flex;align-items:center;padding:6px;gap:5px}#stamp button{color:#fff;padding:0 7px;width:32px;height:30px}#stamp button:hover{background:#ffffff2a}#stamp b{font-weight:550;font-size:14px;margin:0 5px}#stamp small{font-size:11.5px;color:#afd8c9;font-variant-numeric:tabular-nums}
+#settings{max-height:calc(100dvh - 82px);overflow-y:auto;position:absolute;z-index:10;right:20px;top:68px;width:262px;padding:17px 18px 12px;background:white;border-radius:16px;box-shadow:0 12px 42px #12231e20;border:1px solid #d6ded9;font-size:14px}
+#settings label{display:flex;align-items:center;justify-content:space-between;height:39px;font-weight:500}#settings input{width:17px;height:17px}#settings select{border:1px solid #d9e1db;padding:4px 6px;border-radius:6px;background:#f4f7f5;font-size:13px}
+#settings p{font-size:12px;color:#64716b;line-height:1.58;margin:9px 0 2px;padding-top:11px;border-top:1px solid #dde5e1;word-break:keep-all}
+
+#loading{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;padding:12px 23px;border-radius:30px;font-size:14px}
+
+
+[hidden]{display:none!important}
+@media(max-width:980px){header{padding:0 14px;gap:8px}.actions button{width:38px;padding:0}.actions span{display:none}.modes button{min-width:auto;padding:0 12px}.modes button{font-size:13px}}
+@media(max-width:720px){
+header{grid-template-columns:1fr auto;height:auto;padding:10px 13px;gap:10px}.brand>div{gap:1px}.brand>svg{width:29px;height:29px}.brand strong{font-size:16px}.brand small{font-size:11px}.modes{grid-row:2;grid-column:1/3}.modes button{flex:1;height:32px}.actions{grid-row:1;grid-column:2}.tools{bottom:12px;right:10px;flex-direction:row;padding:2px;gap:1px}.info{bottom:14px;left:11px;font-size:11px;padding:8px}.info svg{display:none}#settings{right:10px;top:52px}
+
+#stamp{top:10px;left:9px;gap:0}#stamp small{display:none}#stamp b{font-size:12px}body.inside .info{font-size:10px}#stamp{max-width:58%;white-space:nowrap}#stamp b{overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:550px){header{height:55px;grid-template-columns:1fr auto 1fr;padding:5px 10px}.modes,.actions{grid-column:auto;grid-row:auto}.modes button{padding:0 9px}.modes svg,.brand small,.info{display:none}#settings{top:47px}}
+header{padding-inline:19px;gap:10px;grid-template-columns:1fr auto 1fr}.brand small{letter-spacing:0}
+#edit{border-color:#1b695b;color:#175e50;font-weight:650}#edit[aria-pressed=true],#save{color:white;background:#175e50}
+#save:hover,#edit:hover{background:#21836e;color:white}#edit svg{width:17px;height:17px}
+#editor{background:white;display:flex;justify-content:center;align-items:center;padding:15px 18px max(15px,env(safe-area-inset-bottom));gap:15px;border-top:1px solid #d7e0de;box-shadow:0 -3px 13px #2e423903;position:relative;z-index:2}
+#editor .barblock,.pad{display:flex;gap:5px;align-items:center}.barblock{padding-left:15px;border-left:1px solid #dce6e0}
+#editor button{padding:0 11px;height:37px;border:1px solid #dce5e1;font-size:13px}
+#editor button:disabled{opacity:.46}#editor .pad button{font-size:18px;width:34px;padding:0;font-weight:500}#movement select{margin-right:4px}
+#editor .history button{width:37px;padding:0}#editor #remove{color:#b23f34;border-color:#f0d2ce;background:#fff7f6}#editor #remove:hover{background:#ffe8e5}
+#editor select{border:1px solid #dbe4df;cursor:pointer;background:#f6f8f7;font-size:13px;border-radius:9px;padding:6px 8px;height:37px;max-width:100%}
+.targets{width:205px;display:flex;gap:4px;flex-direction:column}#editor #pick{width:100%;font-weight:600;height:33px}
+#metrics{font-variant-numeric:tabular-nums;color:#587068;font-size:11.5px;padding-left:3px;min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#savebox{position:absolute;bottom:90px;right:20px;box-shadow:0 10px 30px #15291c24;z-index:10;width:256px;background:white;border:1px solid #d6e0d9;border-radius:16px;padding:16px;display:grid;gap:7px}
+#savebox strong{font-size:15px}#savebox p{font-size:12px;word-break:keep-all;line-height:1.5;margin:0 0 5px;color:#577065}#savebox button{background:#f2f6f3;border:1px solid #dce6e0;font-size:13px}#savebox button:hover{background:#e2f3e9}#savebox #restore{color:#af493d;background:white}
+#outline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1px #ffffffc0)}
+#toast{position:absolute;top:16px;left:50%;transform:translateX(-50%);color:white;background:#173c35f5;box-shadow:0 2px 12px #0d241a20;padding:10px 16px;font-size:13px;border-radius:11px;pointer-events:none;width:max-content;max-width:94%;text-align:center;z-index:4}
+.editing #model{cursor:default}.editing #model:active{cursor:move}.editing .info{font-size:12px}
+@media(max-width:1190px){.actions button:not(#edit){width:38px;padding:0}.actions button:not(#edit) span{display:none}.modes button{min-width:74px}#editor{gap:10px}.barblock{padding-left:10px}}
+@media(max-width:980px){.actions #edit{width:auto;padding:0 11px}.actions #edit span{display:inline}.actions #edit svg{display:none}#editor{gap:7px;padding-inline:9px}.barblock{padding-left:7px}.targets{width:178px}#editor #save svg{display:none}#editor button{padding:0 9px}}
+@media(max-width:845px){#editor{display:grid;grid-template-columns:minmax(125px,1fr) auto auto;grid-template-areas:"target history save" "step step action";padding:9px 11px max(10px,env(safe-area-inset-bottom));gap:8px}.targets{grid-area:target;width:auto;min-width:0}.history{grid-area:history}#save{grid-area:save}#movement{grid-area:step}#editor .barblock{padding:0;border:0}#editor #turn,#editor #remove{min-width:50px;flex:1}#editor .barblock:not(#movement):not(.history){grid-area:action}#savebox{bottom:116px;right:10px}#editor .barblock,#editor .pad{gap:3px}#editor .pad button{width:32px}#editor button{padding:0 8px}#editor #interval{padding:0 4px;margin:0}.brand{gap:5px}.brand strong{font-size:15px}.brand small{font-size:10.5px}header{padding-inline:10px;gap:6px}.brand>svg{width:27px}.modes button{min-width:auto;padding:0 8px}}
+@media(max-width:720px){header{grid-template-columns:1fr auto}.actions{gap:5px}.editing .info{font-size:10.5px}.info{max-width:calc(100% - 145px);word-break:keep-all}.actions #edit{font-size:13px;padding:0 9px}}
+@media(max-width:470px){#editor #remove svg,#editor #turn svg{display:none}#editor #movement{gap:3px}#editor .pad button{width:30px}#editor .barblock:not(#movement):not(.history){gap:4px}#editor #turn,#editor #remove{min-width:0;padding:0 7px}#editor #interval{font-size:12px}.brand>svg{display:none}}
+@media(max-height:550px){header{grid-template-columns:1fr auto 1fr}.modes,.actions{grid-row:auto;grid-column:auto}#editor{display:flex;padding:6px 10px;gap:4px}#editor .targets{width:145px}#editor #metrics,.brand>svg,#editor .barblock svg:not(.history svg){display:none}#savebox{bottom:58px}.actions #edit{padding:0 4px}.actions button:not(#edit){width:32px}}
+
+#zones{position:absolute;left:21px;top:20px;display:flex;align-items:center;padding:4px;gap:3px;border-radius:13px;box-shadow:0 2px 10px #173b3310;background:#fffffff5;border:1px solid #d7e0dc}
+#zones button{height:32px;font-size:13px;font-weight:600;padding:0 13px}
+#zones button svg{width:17px;height:17px}
+#zones button[aria-pressed=true]{background:#e0eee8;color:#145c4e}
+#stamp{max-width:calc(100% - 40px)}
+#spots{font-size:14px;color:white;min-width:0;max-width:255px;background:#ffffff12;border:0;border-radius:7px;padding:6px 9px;cursor:pointer}
+#spots option{color:#163d32;background:#fff}
+body.inside main{background:linear-gradient(#c4d2df,#edf0ed 50%,#b6af91 50.2%,#c3b998)}
+@media(max-width:720px){#zones{left:10px;top:10px;padding:3px}#zones button{height:28px;font-size:12px;padding:0 10px}#stamp{max-width:calc(100% - 23px);padding:4px}#spots{font-size:12px;max-width:185px}}
+@media(max-height:550px) and (max-width:850px){.brand small,.brand svg{display:none}.brand strong{font-size:14px}.modes button{font-size:12px;padding-inline:6px}}
+@media(max-width:550px) and (max-height:550px){header{grid-template-columns:1fr auto;height:auto}.modes{grid-row:2;grid-column:1/3}.actions{grid-row:1;grid-column:2}#editor{flex-wrap:wrap}}
+body:not(.inside) :is(#walkHUD,#walkPad,#walkAim){display:none}
+#walkHUD,#walkPad{position:absolute;z-index:2;background:#102c28db;color:#f3fbf8;box-shadow:0 2px 15px #04171224;border:1px solid #ffffff38;user-select:none;-webkit-user-select:none}
+#walkHUD{bottom:max(22px,env(safe-area-inset-bottom));left:22px;display:flex;align-items:center;gap:2px;padding:5px;border-radius:14px}
+#walkHUD button {font-size:13px;color:inherit;height:34px;padding:0 10px;gap:6px;border:0}
+#walkHUD button:hover{background:#ffffff20}
+#walkHUD button[aria-pressed=true]{background:#c2f5de;color:#0d4436}
+#walkHUD svg,#walkPad svg {stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;width:17px;height:17px}
+#walkHUD #walkFull{padding:0 8px}
+#walkHelp{display:flex;gap:6px;align-items:center;font-weight:500;font-size:12px;padding:0 14px 0 0;border-right:1px solid #ffffff42;margin-right:3px;white-space:nowrap}
+#walkHelp kbd{font:600 11px/1.1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:.03em;margin-left:9px;border:1px solid #ffffff52;border-bottom-width:2px;border-radius:5px;padding:4px 6px}
+#walkAim{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;transform:translate(-50%,-50%);background:#fff;pointer-events:none;box-shadow:0 0 3px #071b14}
+#walkPad{display:none;bottom:max(16px,env(safe-area-inset-bottom));left:16px;width:108px;height:108px;background:#102c2866;border:1.5px solid #ffffffbd;border-radius:50%;touch-action:none;-webkit-touch-callout:none}
+#walkPad i{position:absolute;inset:30%;border-radius:50%;background:#f3fffaeb;box-shadow:0 1px 7px #0b201c55}
+#walkPad svg{width:100%;height:100%;stroke-width:2}
+@media(max-width:1060px),(pointer:coarse){#walkHelp{display:none}}
+@media(max-width:720px),(pointer:coarse){
+ #walkPad{display:block}
+ #walkHUD{left:139px;bottom:max(18px,env(safe-area-inset-bottom));padding:3px}
+}
+@media(max-width:720px){
+ #walkHUD{left:auto;bottom:max(62px,calc(env(safe-area-inset-bottom) + 48px));right:10px}
+ #walkHUD button{font-size:12px;padding:0 8px;height:33px}
+ #walkHUD #walkLook span{display:none}
+}
+@media(pointer:coarse){#walkHUD #walkLook{display:none}}
+@media(max-height:450px){#walkPad{width:88px;height:88px;bottom:10px;left:10px}}
+#walkHUD #travel,#walkHUD #stopWalk{height:33px;border:1px solid #86b1a680;cursor:pointer;border-radius:8px;padding:0 8px;font-size:13px;color:#effffb;background:#28544c;max-width:115px;min-width:0}
+#travel option,#travel optgroup{background:#fff;color:#174236}
+#walkHUD #stopWalk{background:#edf9f5;color:#123c35}
+@media(max-width:720px){#walkHUD #travel{max-width:94px}#walkHUD #stopWalk,#walkHUD #travel{font-size:12px}#walkHUD{max-width:calc(100% - 20px)}}
+@media(max-width:420px){#walkHUD #walkPass span{display:none}#walkHUD{bottom:133px}}
+body.inside .info{display:none}
+#stamp{z-index:3;max-width:calc(100% - 42px);backdrop-filter:blur(12px)}
+#walkHUD{backdrop-filter:blur(14px)}
+#spots{font-size:14px;font-weight:550;color:#fff;min-width:0;max-width:255px;background:#ffffff12;border:0;border-radius:7px;padding:6px 9px;cursor:pointer}
+#spots option{color:#163d32;background:white}
+#mapNames{position:absolute;inset:0;pointer-events:none}
+.roomPin{position:absolute;transform:translate(-50%,-50%);background:#ffffffed;color:#144c40;border:1px solid #aac5bc;border-radius:6px;line-height:1.2;height:auto;font-weight:680;box-shadow:0 1px 4px #243e3330;white-space:nowrap;pointer-events:auto}
+.editing .roomPin{pointer-events:none}
+#zones{z-index:2}
+#model{outline:none}
+#stamp select:focus-visible,#walkHUD button:focus-visible{outline:2px solid white}
+body.inside #tools{opacity:.92}
+#view:has(#walkAim:not([hidden])) :is(#tools,#walkHUD,#stamp){opacity:0;transition:opacity .2s ease}
+body:has(#walkAim:not([hidden])) header{display:none}
+body:fullscreen.inside header{display:none}
+body:fullscreen.inside:has(#walkAim[hidden]) header{display:grid}
+
+#settings{z-index:12}
+#view [hidden]{display:none!important}
+@media(max-width:720px){#stamp{max-width:calc(100% - 20px);padding:4px}#spots{max-width:196px;font-size:12px}}
+@media(max-height:450px) and (pointer:coarse){#walkHUD{bottom:12px;left:116px;right:auto}.inside #tools{display:none}}
+</style><link rel="stylesheet" href="./viewer.css"></head><body>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2l14 7v14l-14 7-14-7ZM2 9l14 7 14-7M16 16v14M9 5.5l14 7V20l-7 3.5-7-3.5v-7.5l14-7"/></svg><div><strong>온실 1·2동</strong><small>GEH　/　3D 공간 탐색</small></div></div>
+<nav class="modes" aria-label="시점">
+<button id="orbit" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10"/></svg>조감도</button>
+<button id="plan" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM10 3v7m0 5v6m-7-9h7m6 0h5"/></svg>평면</button>
+<button id="inside" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>걷기</button>
+</nav>
+<div class="actions">
+<button id="edit" aria-pressed="true" title="조감도·평면에서 배치 편집 켜기 또는 끄기"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12H4zM13 7l4 4M12 20h9"/></svg><span>배치 편집</span></button>
+<button id="options" title="보기 설정" aria-label="보기 설정" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg><span>보기 설정</span></button>
+</div>
+</header>
+<aside id="settings" hidden>
+<label>아치형 외피<input type="checkbox" id="shell"></label>
+<label>벽 표시<select id="wall"><option value="auto">자동 단면</option><option value="all">모든 벽</option><option value="cut">벽 숨기기</option></select></label>
+<label>내벽 낮추기<input type="checkbox" id="low"></label>
+<label>천장 조명·배관<input type="checkbox" id="lights"></label>
+<label>출입문<input type="checkbox" checked id="doors"></label>
+<label>가구·장비<input type="checkbox" checked id="equip"></label>
+<label>평면에 공간 이름 표시<input type="checkbox" id="showNames" checked></label><p id="notice">도로에서 보아 왼쪽이 1동, 오른쪽이 2동입니다. 1동 내부는 SketchUp 도면을 기준으로 했고, 2동과 외부 치수는 영상에서 추정했습니다. 1번방에는 2022년 DJI 영상의 구조를 참고했습니다. 재배대는 모두 비웠습니다.</p><p>조감도에서 외피를 끄면 두 동을 열어 볼 수 있습니다. 걷기에서는 위치 목록으로 이동하거나 WASD·방향키로 직접 걸을 수 있습니다. 숫자 1~9를 누르면 1동의 해당 번호 방으로 이동합니다. 이동 시 벽과 장비에 막히면 돌아가거나 벽 통과를 켜세요. 편집 중에는 물체를 겹쳐 놓을 수 있습니다.</p>
+</aside>
+<main>
+<section id="view">
+<div id="walkHUD" role="group" aria-label="걷기 조작">
+  <span id="walkHelp"><kbd>WASD</kbd> 또는 방향키로 이동　·　드래그로 둘러보기</span>
+    <select id="travel" aria-label="현재 위치에서 걸어갈 곳" title="현재 위치에서 목적지까지 걸어갑니다. 이동 키로 중지할 수 있습니다.">
+    <option value="">걸어가기</option>
+    <optgroup label="1동">
+      <option value="3.91,27.93">5번방</option>
+      <option value="2.97,28.20">5번방 냉동기 앞</option>
+      <option value="2.77,23.60">4번방 재배대 사이</option>
+      <option value="4.52,6.59">9번방 앞 계측기</option>
+      <option value="5.445,2.06">현관 오존수 공급장치 앞</option>
+      <option value="4.99,30.55">뒤 외부 창고</option>
+      <option value="5.62,32.40">뒤뜰</option>
+      <option value="3.91,24.90">5번방 앞 복도</option>
+      <option value="4.61,9.946">9번방 앞 공구판</option>
+      <option value="5.77,2.32">현관</option>
+      <option value="6.25,-3.6">앞마당</option>
+      <option value="2.55,-1.30">앞 외부 창고</option>
+    </optgroup>
+    <optgroup label="2동">
+      <option value="13.2,6.4">2동 입구</option>
+      <option value="13.77,30.04">건조기 앞</option>
+    </optgroup>
+  </select>
+  <button id="stopWalk" type="button" title="자동 이동 중지" hidden>■　멈추기</button>
+<button id="walkLook" type="button" title="마우스로 둘러보기 · Esc로 해제" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg><span>마우스 시점</span>
+  </button>
+  <button id="walkPass" type="button" aria-pressed="false" title="벽과 장비를 통과해 이동">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h11v5m0 8v5H4zM9 12h12m-4-4 4 4-4 4"/></svg><span>벽 통과</span>
+  </button>
+  <button id="walkFull" type="button" title="전체 화면" aria-label="전체 화면" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+  </button>
+</div>
+<div id="walkPad" aria-label="드래그해서 걷기" role="group"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 13 5-5 5 5m32 32 5 5-5 5M55 87l-5 5-5-5M13 55l-5-5 5-5"/></svg><i></i></div>
+<div id="walkAim" hidden></div>
+
+<img id="static" alt="온실 3D 전경"><canvas aria-label="온실 1·2동과 외부 통로 3차원 모델" id="model"></canvas>
+<div id="zones" role="group" aria-label="구역 선택">
+<button id="area0" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 20V9a6 6 0 0112 0v11Zm12-9a4 4 0 018 0v9h-8M6 20v-7h4v7"/></svg>외부 전경</button>
+<button id="area1" aria-pressed="false" title="큰 온실 열기">1동</button>
+<button id="area2" aria-pressed="false" title="작은 온실 열기">2동</button>
+</div>
+<svg id="outline" aria-hidden="true"><polygon id="frame" fill="#28e2b023" stroke="#008363" stroke-width="2.4" points=""/></svg>
+<div id="toast" role="status" hidden></div>
+<div id="mapNames" hidden></div>
+<div id="stamp"  hidden><button id="prev" aria-label="이전 위치"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><small id="num"></small><b id="where" hidden></b><select id="spots" aria-label="시작 위치 고르기"><option id="liveName" value="-1" disabled>자유 이동 중</option></select><button id="next" aria-label="다음 위치"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="tools" id="tools"><button id="plus" title="확대" aria-label="확대"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button id="minus" title="축소" aria-label="축소"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="reset" title="시점 초기화" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg></button></div>
+<div class="info"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4"/></svg><span id="hint"></span></div>
+<div id="loading" role="status">모델을 여는 중…</div>
+</section>
+</main>
+<section id="editor" hidden>
+ <div class="targets">
+  <select id="pick" aria-label="가구 또는 장비 선택"><option value="">가구·장비 선택</option></select>
+  <div id="metrics"></div>
+ </div>
+ <div class="barblock" id="movement">
+  <select id="interval" title="키보드 이동 간격" aria-label="키보드 이동 간격"><option value=".01">1 cm</option><option value=".05" selected>5 cm</option><option value=".1">10 cm</option><option value=".25">25 cm</option></select>
+  <div class="pad">
+   <button data-way="ArrowLeft" aria-label="왼쪽으로 이동" title="왼쪽으로 이동 (A)">←</button>
+   <button data-way="ArrowUp" aria-label="위로 이동" title="위로 이동 (W)">↑</button>
+   <button data-way="ArrowDown" aria-label="아래로 이동" title="아래로 이동 (S)">↓</button>
+   <button data-way="ArrowRight" aria-label="오른쪽으로 이동" title="오른쪽으로 이동 (D)">→</button>
+  </div>
+ </div>
+ <div class="barblock">
+  <button id="turn" title="오른쪽으로 90° 회전 (R)" aria-label="90도 회전"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 5v6h-6"/></svg>90°</button>
+  <button id="remove" title="선택한 물체 삭제 (Delete)" aria-label="선택한 물체 삭제"><svg viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg>삭제</button>
+ </div>
+ <div class="barblock history">
+  <button id="undo" title="실행 취소 (⌘Z / Ctrl+Z)" aria-label="실행 취소"><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2"/></svg></button>
+  <button id="redo" title="다시 실행 (⌘⇧Z / Ctrl+Y)" aria-label="다시 실행"><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6M20 11H10a6 6 0 0 0-6 6v2"/></svg></button>
+ </div>
+ <button id="save" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>저장</button>
+</section>
+<aside id="savebox" hidden>
+ <strong>현재 배치 저장</strong>
+ <p id="saved"></p>
+ <button id="toHtml">편집 가능한 HTML 저장</button>
+ <button id="toGlb">3D 모델 저장 (.glb)</button>
+ <button title="실행 취소 가능" id="restore">처음 배치로 되돌리기</button>
+</aside>
+
+<script id="seed" type="application/json">{"id":"gehWalk20261216","layout":{}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),photos=["./greenhouse/view-0.jpg","./greenhouse/view-1.jpg","./greenhouse/view-2.jpg","./greenhouse/view-3.jpg","./greenhouse/view-4.jpg","./greenhouse/view-5.jpg","./greenhouse/view-6.jpg","./greenhouse/view-7.jpg","./greenhouse/view-8.jpg","./greenhouse/view-9.jpg","./greenhouse/view-10.jpg","./greenhouse/view-11.jpg","./greenhouse/view-12.jpg","./greenhouse/view-13.jpg","./greenhouse/view-14.jpg","./greenhouse/view-15.jpg","./greenhouse/view-16.jpg","./greenhouse/view-17.jpg","./greenhouse/view-18.jpg","./greenhouse/view-19.jpg","./greenhouse/view-20.jpg","./greenhouse/view-21.jpg","./greenhouse/view-22.jpg","./greenhouse/view-23.jpg","","","","","","","./greenhouse/view-30.jpg","./greenhouse/view-31.jpg","./greenhouse/view-32.jpg","./greenhouse/view-33.jpg","./greenhouse/view-34.jpg","./greenhouse/view-35.jpg","./greenhouse/view-36.jpg","./greenhouse/view-37.jpg","./greenhouse/view-38.jpg","./greenhouse/view-39.jpg","./greenhouse/view-40.jpg","./greenhouse/view-41.jpg","./greenhouse/view-42.jpg","./greenhouse/view-43.jpg","./greenhouse/view-44.jpg","./greenhouse/view-45.jpg","./greenhouse/view-46.jpg","./greenhouse/view-47.jpg","./greenhouse/view-48.jpg","./greenhouse/view-49.jpg","./greenhouse/view-50.jpg","","./greenhouse/view-52.jpg","./greenhouse/view-53.jpg","./greenhouse/view-54.jpg","./greenhouse/view-55.jpg","./greenhouse/view-56.jpg","./greenhouse/view-57.jpg","","","","","","","","",""],still=["./greenhouse/preview-0.jpg","./greenhouse/preview-1.jpg"];
+
+const DEG=Math.PI/180, sin=Math.sin,cos=Math.cos,lim=(x,a,b)=>Math.min(b,Math.max(x,a)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const stops=[["1동 · 중앙 복도", 89, 26, [3.9, 13.15, 1.53], [3.91, 23.5, 1.08], 1], ["1동 · 9번방 · 수경 재배대", 87, 242, [6.08, 11.56, 1.52], [6.53, 8.8, 1.35], 1], ["1동 · 9번방 · 배관", 87, 278, [6.08, 6.75, 1.62], [7.1, 8.48, 1.39], 1], ["1동 · 6번방 · 빈 재배대", 89, 242, [5.94, 22.05, 1.52], [6.82, 24.38, 1.37], 1], ["1동 · 사무실 · 책상", 88, 67, [1.55, 9.34, 1.47], [3.47, 7.62, 0.98], 1], ["1동 · 사무실 · 세척대", 88, 47, [1.5, 9.16, 1.53], [0.95, 11.4, 1.06], 1], ["1동 · 창고 · 물탱크", 87, 38, [2.38, 1.65, 1.56], [0.75, 3.32, 1.25], 1], ["1동 · 출입구", 87, 182, [5.625, -3.24, 1.52], [5.625, 0.15, 1.01], 0], ["외부 · 1동과 2동", 87, 170, [8.87, -8.91, 1.66], [8.19, 1.5, 1.99], 0, 76], ["외부 · 1동 자재 선반", 90, 347, [-4.55, -6.44, 1.57], [2.08, -0.68, 1.99], 0, 65], ["외부 · 1동 출입구", 90, 372, [9.5, -3.8, 1.56], [7.08, -0.64, 1.24], 0, 68], ["외부 · 두 동 사이", 90, 333, [8.64, -1.78, 1.6], [8.62, 5.8, 1.32], 0, 74], ["외부 · 2동 진입로", 90, 324, [9.77, -3.7, 1.63], [12.97, 3.45, 1.38], 0, 66], ["외부 · 2동 정면", 90, 16, [13.2, -0.8, 1.58], [13.2, 4, 1.59], 0, 68], ["외부 · 1동 측면", 90, 357, [-2.18, 1.63, 1.6], [-1.16, 13, 1.3], 0, 70], ["외부 · 1동 후면", 90, 152, [8.91, 32.08, 1.49], [6.68, 31.05, 1.29], 0, 70], ["2동 · 안쪽 입구", 90, 294, [13.2, 5.61, 1.56], [13.22, 9.25, 1.22], 2, 69], ["2동 · 운반차와 상자", 90, 297, [12.98, 5.78, 1.59], [10.5, 7.88, 1.2], 2, 73], ["2동 · 물탱크와 호스", 90, 288, [14.25, 8.65, 1.55], [15.85, 6.75, 1.1], 2, 71], ["2동 · 측면 통로", 90, 48, [10.11, 9.25, 1.56], [10.12, 19.9, 1.28], 2, 77], ["2동 · 앞쪽 내실", 90, 232, [11.75, 13.65, 1.63], [11.78, 16.4, 1.15], 2, 74], ["2동 · 안쪽 선반", 90, 264, [14.55, 20.45, 1.65], [14.55, 17, 1.25], 2, 70], ["2동 · 후면 출입구", 90, 184, [12.8, 27.05, 1.57], [13.2, 23, 1.3], 2, 76], ["1동 · 1번방 · DJI 기록", 0, 0, [3, 13.32, 1.48], [1.54, 14.04, 1.18], 1, 69], ["1동 · 2번방", -1, 0, [2.95, 16.2, 1.57], [0.54, 16.5, 1.01], 1, 73], ["1동 · 3번방", -1, 0, [2.95, 19.06, 1.57], [0.54, 19.36, 1.01], 1, 73], ["1동 · 4번방", -1, 0, [2.77, 23.6, 1.55], [0.47, 23.85, 1.31], 1, 73], ["1동 · 5번방", -1, 0, [3.94, 27.85, 1.54], [0.18, 28.12, 1.72], 1, 73], ["1동 · 7번방", -1, 0, [4.96, 19.37, 1.49], [7.13, 18.96, 1.05], 1, 73], ["1동 · 8번방", -1, 0, [5.12, 13.55, 1.52], [6.71, 15.27, 1.04], 1, 73], ["1동 · 현관 · 냉장고와 운반차", 89, 301, [5.08, 3.62, 1.56], [6.34, 0.72, 1.05], 1, 73], ["1동 · 현관 · 이동식 보드", 87, 205, [5.39, 0.32, 1.55], [6.53, 3.29, 1.03], 1, 73], ["1동 · 창고 · 중앙 통로", 87, 57, [2.28, 1.65, 1.56], [2.08, 5.15, 1.19], 1, 73], ["1동 · 창고 · 카트", 87, 39, [2.58, 2.42, 1.56], [1.27, 1.95, 0.48], 1, 73], ["1동 · 창고 · 남측 선반", 87, 42, [2.48, 2.57, 1.51], [0.55, 0.65, 1.06], 1, 73], ["1동 · 창고 · 북동측 선반", 87, 21, [2.23, 4.6, 1.55], [3.6, 6.1, 1.62], 1, 73], ["1동 · 창고 · 호스", 87, 36, [2.5, 4.7, 1.52], [0.55, 4.81, 1.55], 1, 73], ["1동 · 사무실 · 보조대", 88, 14, [3.75, 9.87, 1.5], [0.42, 9.85, 1], 1, 73], ["1동 · 사무실 · 선반과 냉장고", 88, 100, [1.36, 9.29, 1.48], [2.71, 11.23, 1.17], 1, 73], ["외부 · 1동 앞 외부 창고 정면", 87, 169, [1.71, -7.43, 1.64], [3.07, -2.85, 1.69], 0, 73], ["외부 · 1동 앞 외부 창고 측면", 90, 384, [7.94, -2.75, 1.59], [4.91, -1.35, 1.43], 0, 73], ["외부 · 1동 앞 외부 창고 입구", 90, 387, [6.27, -2.37, 1.54], [4.75, -0.74, 1.25], 0, 73], ["외부 · 1동 앞 외부 창고 상자", 87, 179, [6.08, -3, 1.52], [4.72, -1.96, 0.92], 0, 73], ["2동 · 앞 전실 · 부속 운반차", 90, 22, [13.85, 4.67, 1.48], [15.19, 4.64, 0.49], 2, 73], ["2동 · 앞 전실 · 수납", 90, 28, [12.63, 4.65, 1.48], [10.89, 4.65, 0.82], 2, 73], ["2동 · 뒤쪽 이중문", 90, 64, [11.6, 25.59, 1.54], [13.52, 27.42, 1.09], 2, 73], ["2동 · 뒤 전실 · 지주와 장화", 90, 70, [13.14, 28.18, 1.5], [11.46, 28.13, 0.3], 2, 73], ["2동 · 뒤 전실 · 상자", 90, 73, [13.38, 28.11, 1.5], [15.76, 28.17, 0.61], 2, 73], ["2동 · 출구 · 적재 공간", 90, 81, [13.2, 30.04, 1.45], [11.07, 30.07, 0.66], 2, 73], ["2동 · 출구 · 건조기 두 대", 90, 86, [13.77, 30.04, 1.34], [15.67, 30.06, 0.98], 2, 73], ["2동 · 후면 출구", 90, 90, [13.21, 29.28, 1.5], [13.21, 32, 1], 2, 73], ["1동 · 정문에서 밖으로", -1, 0, [5.77, 2.32, 1.57], [5.77, -2.3, 1.16], 1, 73], ["외부 · 1동 앞 외부 창고 내부", 87, 120, [2.55, -1.3, 1.55], [4.24, -0.75, 0.98], 0, 73], ["외부 · 1동 뒤 외부 창고 내부", 90, 121, [4.99, 30.55, 1.58], [1.92, 30.49, 1.12], 0, 73], ["1동 · 뒤 창고에서 5번방으로", 90, 125, [5.62, 30.89, 1.58], [5.62, 28.7, 1.1], 0, 73], ["외부 · 1동 뒤 외부 창고 물탱크", 90, 127, [5.42, 30.16, 1.51], [7.38, 30.62, 1.02], 0, 73], ["외부 · 1동 뒤 외부 창고 입구", 90, 157, [4.49, 32.65, 1.52], [6.39, 30.36, 1.09], 0, 73], ["1동 · 9번방 앞 공구판과 이중창", 88, 10, [4.61, 9.946, 1.52], [5.54, 11.346, 1.06], 1, 73], ["1동 · 복도에서 5번방으로", -1, 0, [3.91, 24.9, 1.59], [3.91, 27, 1.12], 1, 73], ["1동 · 5번방에서 뒤 창고로", -1, 0, [5.62, 28.1, 1.59], [5.62, 30.3, 1.19], 1, 73], ["1동 · 5번방 · 냉동기 팬", -1, 0, [2.97, 28.2, 1.62], [0.19, 28.14, 2.6], 1, 74], ["1동 · 5번방 · 양개 여닫이문", -1, 0, [3.91, 25.47, 1.474], [3.93, 27.64, 1.206], 1, 83], ["1동 · 4번방 · 2단 LED 재배대", -1, 0, [2.77, 23.36, 1.52], [0.85, 22, 2.43], 1, 74], ["1동 · 4번방 · 출입구와 냉각팬", -1, 0, [1.89, 23.6, 1.51], [3.24, 22.55, 2.52], 1, 74], ["1동 · 4번방 · 전원장치와 벽걸이 에어컨", -1, 0, [1.73, 23.61, 1.58], [0.29, 23.67, 1.73], 1, 74], ["1동 · 현관 · 오존수 공급장치", -1, 0, [5.445, 2.06, 1.535], [7.5, 2.637, 1.1], 1, 74], ["1동 · 9번방 앞 · LI-820과 계측기", -1, 0, [4.52, 6.59, 1.53], [5.56, 6.31, 1.61], 1, 74]];
+let mode='orbit',idx=8,zone=0,focus=[3.90,14.65,1],yaw=0,pitch=0,scale=1,fov=72,opt={wall:'auto',low:false,lights:false,equip:true,doors:true,shell:true},groups,V,C,I;
+let horizontal=true;
+const homeStop=[8,0,16];
+function itemsMoved(k){let o=typeof items!=='undefined'&&items.get(k);return !!(o&&(o.x||o.y))}
+function section(k){if(mode==='plan'&&houseZones.annex(k))return 1;return /^(Ground|Rear|Porch|야외)/.test(k)?0:/^(B |2동)/.test(k)?2:1}
+function hasCover(){return mode==='orbit'&&opt.shell}
+function accessible(k){return hasCover()?(!zone&&section(k)===0):!zone||section(k)===zone}
+function choose(type,i=idx){
+ mode=type;idx=i;scale=1;fov=74;
+ if(type==='inside')zone=stops[i][5];
+ horizontal=typeof innerHeight==='undefined'?true:innerWidth>=innerHeight*1.22;
+ focus=[[8.45,14.6,1.23],[3.9,14.65,1.2],[13.20,17.42,1.15]][zone];
+ yaw=(zone?(horizontal?79:5.7):(horizontal?-37:-13))*DEG;
+ pitch=-(zone?58:horizontal?30:49)*DEG;
+ if(type==='plan'){yaw=horizontal?Math.PI*.5:0;pitch=-Math.PI*.5;focus[2]=0}
+ if(type==='inside'){
+  let [,,,eye,look,,vf]=stops[i];fov=vf||74;focus=eye.slice();let [x,y,z]=look.map((v,i)=>v-eye[i]);yaw=Math.atan2(x,y);pitch=Math.atan2(z,Math.hypot(x,y));
+ }
+}
+function camera(w,h){
+ if(mode==='bench')return spaceFrame.benchCamera(w,h);
+ const F=[sin(yaw)*cos(pitch),cos(yaw)*cos(pitch),sin(pitch)],R=[cos(yaw),-sin(yaw),0],U=[-sin(yaw)*sin(pitch),-cos(yaw)*sin(pitch),cos(pitch)];
+ let persp=mode==='inside',p=persp?focus:focus.map((x,k)=>x-36*F[k]),ar=w/h;
+ let height=(horizontal?
+   (mode==='plan'?Math.max(10.1,(zone===1?38:33.5)/ar):Math.max(15.3,34.0/ar)):
+   (mode==='plan'?Math.max(zone===1?38:34,9.4/ar):Math.max(33.3,11.9/ar)))/scale;
+ if(zone===2)height*=.94;
+ if(hasCover())height*=1.16;
+ if(!zone){
+   let base=mode==='plan'?(horizontal?Math.max(30.8,49/ar):Math.max(49,30.5/ar)):
+        (horizontal?Math.max(35.5,54/ar):Math.max(48,41/ar));
+   height=base/scale
+ }
+ let sy=persp?1/Math.tan(.5*fov*DEG)*lim(ar*1.35,.697,1):2/height;
+ let row=(a,m)=>[a[0]*m,a[1]*m,a[2]*m,-dot(a,p)*m];
+ return {F,R,U,p,height,persp,x:row(R,sy/ar),y:row(U,sy),z:row(F,1)}
+}
+function layer(k,cam){
+ if(mode==='bench')return opt.equip&&spaceFrame.benchLayer(k)?4:-1;
+ if(isGone(k))return -1;
+
+ if(!cam.persp&&zone&&section(k)!==zone){
+   const front=zone===1?(k==='Rear'||k.startsWith('Porch')||(k.startsWith('야외')&&!k.includes('2동'))):k.startsWith('야외 · 2동');
+   if(!hasCover()||!front)return -1
+ }
+ 
+ if(hasCover()&&section(k)===1&&!/^(Plinth|Wall |Trim |Door |Roof|Shell)/.test(k)&&!itemsMoved(k))return -1;
+ const covered=cam.persp||hasCover();
+ if(k==='Shell'||k==='B Shell')return covered?20:-1;
+ if(k==='Porch Skin')return covered?8:-1;
+ if(k==='Porch Frame'||k==='B Entry'||k.startsWith('B Gate'))return k.startsWith('B Gate')&&!opt.doors?-1:covered?6:opt.wall==='cut'?-1:mode==='plan'||opt.low?.34:opt.wall==='auto'?.90:6;
+ if(k==='Rear')return mode==='plan'?.28:20;
+ if(k.startsWith('Ground'))return 20;
+ if(k.startsWith('야외'))return opt.equip?12:-1;
+ if(k==='B Plinth')return 5;
+ if(k==='B Roof')return covered?5:-1;
+ if(k==='B Wall')return covered?5:opt.wall==='cut'?-1:mode==='plan'||opt.low?.35:opt.wall==='auto'?.83:5;
+ if(hasCover()&&k==='Roof')return 5;
+ if(k==='Roof')return cam.persp?4:-1;
+ if(k==='Services')return cam.persp||opt.lights?4:-1;
+ if(k==='Plinth')return 4;
+ if(k.startsWith('Trim '))return layer(k.replace('Trim ','Wall '),cam);
+ if(k.startsWith('Door '))return opt.doors?layer(k==='Door S'?'Wall S':'Wall Inside',cam):-1;
+ if(k.startsWith('Wall')){
+  if(covered)return 4;
+  if(opt.wall==='cut')return -1;
+  if(k==='Wall Core'||k==='Wall Inside'||k==='Wall Trim')return (opt.low||mode==='plan')?.35:opt.wall==='auto'?.80:4;
+  if(opt.wall==='all'||mode==='plan')return 4;
+  const v=cam.F;
+  return ({'Wall N':v[1],'Wall S':-v[1],'Wall E':v[0],'Wall W':-v[0]})[k]>.015?4:-1;
+ }
+ return opt.equip?4:-1;
+}
+async function decode(url){
+ const res=await fetch(url);
+ if(!res.ok)throw Error('Model: '+res.status);
+ const blob=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ let len=new DataView(blob).getUint32(0,true),[g,n]=JSON.parse(new TextDecoder().decode(new Uint8Array(blob,4,len)));
+ groups=g.sort((a,b)=>a[1]-b[1]);V=new Float32Array(new Int16Array(blob,len+4,n*4));for(let j=1;j<V.length;j+=4)V[j]+=8000;C=new Uint8Array(blob,len+4+n*8,n*4);I=new Uint32Array(blob,len+4+n*12);
+ for(let i=0;i<I.length;i+=3){I[i+1]+=I[i];I[i+2]+=I[i]}
+}
+function surfaceType(k){
+ if(k.startsWith('4번방 · 알루미늄 골조'))return 8;
+ if(k==='Plinth'||k==='B Plinth')return 1;
+ if(k.startsWith('Wall')||k==='B Wall'||k==='B Entry'||k==='Roof')return 2;
+ if(k==='Shell'||k==='B Shell'||k==='Ground Fabric'||k.startsWith('B Gate'))return 3;
+ if(k==='Porch Skin'||k.includes('비닐'))return 4;
+ if(k.startsWith('Ground'))return 5;
+ if(/책상|작업대|작업 테이블|보조대|상자|테이블|선반|수납/.test(k))return 6;
+ if(k==='Services')return 7;
+ return 0
+}
+function gpu(gl){
+ function link(v,f){
+  const prog=gl.createProgram();
+  for(const [type,txt] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+   let s=gl.createShader(type);gl.shaderSource(s,txt);gl.compileShader(s);
+   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+   gl.attachShader(prog,s);gl.deleteShader(s)
+  }
+  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  return prog
+ }
+ const scene=link("#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 pt;\nlayout(location=1) in vec4 tint;\nuniform vec4 xrow,yrow,zrow;\nuniform float cap,per,unitSize;\nout vec4 paint;\nout vec3 pos;\nvoid main(){\n vec4 p=vec4(pt*unitSize,1.);\n p.z=min(cap,p.z);\n float dz=dot(zrow,p);\n gl_Position=vec4(dot(xrow,p),dot(yrow,p),mix(dz/38.-.83,1.00150113*dz-.08006004,per),mix(1.,dz,per));\n pos=p.xyz;paint=tint;\n}\n","#version 300 es\nprecision highp float;\nuniform vec3 eye;\nuniform float per,selectedFlag;\nuniform int kind,lab;\nin vec4 paint;\nin vec3 pos;\nout vec4 rgb;\nfloat rand2(vec2 p){\n vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));\n q+=dot(q,q.yzx+33.33);\n return fract((q.x+q.y)*q.z);\n}\nfloat noise2(vec2 v){\n vec2 p=floor(v),f=fract(v);f=f*f*(3.-2.*f);\n return mix(mix(rand2(p),rand2(p+vec2(1.,0.)),f.x),mix(rand2(p+vec2(0.,1.)),rand2(p+1.),f.x),f.y);\n}\nfloat seam(vec2 uv,vec2 aa,float width){\n vec2 d=abs(fract(uv+.5)-.5);\n vec2 v=(1.-smoothstep(vec2(0.),aa+width,d))*min(vec2(1.),vec2(width*2.)/aa);\n return max(v.x,v.y);\n}\nvoid main(){\n vec3 dp=cross(dFdx(pos),dFdy(pos));\n vec3 n=dp*inversesqrt(max(dot(dp,dp),1.e-24));\n vec3 an=abs(n);\n vec2 uv=an.z>.60?pos.xy:(an.x>an.y?pos.yz:pos.xz);\n vec2 aa=max(fwidth(uv),vec2(.00005));\n vec3 base=paint.rgb;\n vec3 v=normalize(eye-pos);\n float dist=length(eye-pos),height=pos.z;\n float facing=max(dot(v,n),0.);\n bool underA=lab==0&&pos.x>-.055&&pos.x<7.86&&pos.y>-.07&&pos.y<29.37;\n bool underB=lab==0&&pos.x>9.40&&pos.x<17.01&&pos.y>3.86&&pos.y<31.14;\n bool exterior=lab==0&&!underA&&!underB;\n float warmth=underA&&pos.x<3.16&&pos.y>11.74&&pos.y<14.65?1.:0.;\n float daylight=lab==1?smoothstep(3.5,8.15,pos.y):underA?.09:underB?.47:1.;\n vec3 lightPath=lab==1?vec3(1.45,2.35,2.79):vec3(1.2,1.63,2.73);\n vec2 span=lab==1?vec2(2.6,3.42):vec2(2.61,2.94);\n vec3 lp=vec3(lightPath.xy+span*floor((pos.xy-lightPath.xy)/span+.5),lightPath.z);\n vec3 lightDir=normalize(lp-pos+vec3(.0001));\n float bounce=clamp(n.z*.085+dot(n,vec3(-.17,.84,.1))*.033,-.10,.11);\n float tone=.955+bounce+daylight*.044;\n if(lab==1||underA||underB){\n  float pool=exp(-.59*dot(lp.xy-pos.xy,lp.xy-pos.xy));\n  tone+=.05*pool-.019;\n  tone-=.085*exp(-max(0.,height)*7.)*(1.-an.z);\n }\n if(kind==1&&an.z>.85){\n  float tw=lab==1?.60:underA?.6:1.;\n  float joint=seam(uv/tw,aa/tw,.0027);\n  float m=noise2(uv*4.);\n  base*=1.+(m-.5)*.022+(rand2(floor(uv/tw))-.5)*.018;\n  base*=1.-joint*(lab==1?.18:.095);\n }else if(kind==2&&an.z<.2){\n  base*=1.-seam(uv*vec2(1.,.001)+vec2(0.,.4),aa*vec2(1.,.001),.002)*.057;\n }else if(kind==3||kind==4){\n  float creases=noise2(uv*vec2(21.,1.9)+.55*noise2(uv*3.))-.5;\n  float factor=kind==4?.14:.035;\n  base*=1.+factor*creases+.026*(noise2(uv*2.)-.5);\n  n=normalize(n+vec3(.76,.2,.09)*factor*creases);\n  if(paint.a<.94)base=mix(base,vec3(.66,.76,.79),.13);\n }else if(kind==5){\n  float m=.44*noise2(uv*3.)+.29*noise2(uv*17.)+.27*noise2(uv*87.);\n  base*=.82+.37*m;\n }else if(kind==6){\n  float grain=noise2(uv*vec2(5.,126.)+noise2(uv*4.));\n  if(base.r>base.b*1.16&&base.r>.28)base*=.95+grain*.095;\n }\n float micro=(rand2(floor(uv*530.))-.5)*(1.-smoothstep(.002,.023,max(aa.x,aa.y)));\n base*=1.+micro*(kind==5?.22:.028);\n vec3 ref=reflect(-v,n);\n float fres=pow(1.-min(1.,abs(dot(v,n))),4.);\n float spec=.0;\n if(kind!=5&&per>.5){\n  float rs=paint.a<.999?.78:kind==1?.33:kind==2?.07:kind==3?.35:.58;\n  spec=(.034*fres+.085*pow(max(dot(lightDir,ref),0.),25.))*rs;\n  if(!exterior&&ref.z>.05&&height<2.65){\n   vec2 rp=pos.xy+ref.xy*(lightPath.z-height)/ref.z;\n   vec2 q=abs(mod(rp-lightPath.xy+span*.5,span)-span*.5);\n   vec2 fade=max(q-vec2(.47,.09),vec2(0.));\n   float soft=kind==1?.22:kind==2?.29:.071;\n   spec+=rs*.13*exp(-dot(fade,fade)/soft)*smoothstep(.05,.35,ref.z);\n  }\n  if(lab==1&&ref.y>.13){\n   float h=(8.1-pos.y)/ref.y;\n   float w=pos.z+h*ref.z;\n   spec+=rs*.104*smoothstep(.45,1.4,w)*(1.-smoothstep(2.2,2.8,w))*smoothstep(.13,.4,ref.y);\n  }\n }\n vec3 surface=base*tone;\n surface*=mix(vec3(1.016,1.003,.987),vec3(.98,1.,1.031),daylight);\n surface+=spec*vec3(.88,.955,1.);\n surface*=mix(vec3(1.),vec3(1.15,.985,.78),warmth);\n if(kind==8&&an.z>.91&&min(abs(pos.z-1.480),abs(pos.z-2.907))<.0007)\n  surface=mix(surface,paint.r>paint.g*1.4?vec3(1.,.18,.26):vec3(.98,.98,1.),.86);\n if(kind==7&&paint.r>.92&&paint.g>.93)surface=mix(surface,vec3(1.,1.,.99),.83);\n surface=mix(surface,vec3(.82,.86,.88),per*.23*smoothstep(9.,38.,dist));\n surface=mix(surface,vec3(.05,.81,.62),.40*selectedFlag);\n rgb=vec4(surface,paint.a);\n}\n"),post=link("#version 300 es\nprecision highp float;\nout vec2 uv;\nvoid main(){\n vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));\n uv=p;gl_Position=vec4(p*2.-1.,0.,1.);\n}\n","#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nin vec2 uv;\nuniform sampler2D colorMap,depthMap;\nuniform vec2 px;\nuniform float sy,per,moving;\nout vec4 rgb;\nfloat D(vec2 p){float z=texture(depthMap,p).r;return per>.5?.04003002/(1.000750565-z):z*76.;}\nfloat Y(vec3 c){return dot(c,vec3(.299,.587,.114));}\nvoid main(){\n vec4 c=texture(colorMap,uv);\n if(c.a<.002){rgb=vec4(0.);return;}\n vec4 a=texture(colorMap,uv+px*vec2(-.79,-.79)),b=texture(colorMap,uv+px*vec2(.79,-.79));\n vec4 d=texture(colorMap,uv+px*vec2(-.79,.79)),e=texture(colorMap,uv+px*vec2(.79,.79));\n float ya=Y(a.rgb),yb=Y(b.rgb),yd=Y(d.rgb),ye=Y(e.rgb);\n float contrast=max(max(ya,yb),max(yd,ye))-min(min(ya,yb),min(yd,ye));\n if(contrast>.06){\n  vec2 dir=vec2(yd+ye-ya-yb,ya+yd-yb-ye);\n  dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.045),vec2(-4.),vec2(4.))*px;\n  vec4 smoothC=(texture(colorMap,uv+.21*dir)+texture(colorMap,uv-.21*dir))*.5;\n  c=mix(c,mix(smoothC,(a+b+d+e)*.25,.20),.72);\n }\n float depth=D(uv);\n float occ=0.;\n vec3 glow=vec3(0.);\n if(per>.5&&depth<48.){\n  vec2 disk=px*clamp(.054*sy/(depth*px.y),4.,77.);\n  vec2 u=vec2(.678,.735);\n  float n=moving>.5?6.:12.;\n  for(int i=0;i<12;i++){\n   if(float(i)>=n)break;\n   vec2 off=u*disk*(.06+.94*(float(i)+.5)/n);\n   float q=depth-D(uv+off);\n   float r=depth-D(uv-off);\n   float bias=.0018+depth*.00024;\n   float oc=smoothstep(bias,.028+bias,q+r);\n   float strength=1.-smoothstep(.015,.32,abs(q)+abs(r));\n   occ+=oc*strength/n;\n   u=mat2(-.73737,.67549,-.67549,-.73737)*u;\n   vec3 bright=texture(colorMap,uv+off*.45).rgb;\n   glow+=bright*smoothstep(.84,1.,Y(bright))/n;\n  }\n }\n vec3 col=c.rgb*(1.-occ*.35);\n col+=glow*.072*(1.-col*.8);\n col=(col-.45)*1.037+.45;\n col=mix(vec3(Y(col)),col,1.045);\n vec2 t=uv-.5;col*=1.023-.19*dot(t,t)*per;\n rgb=vec4(clamp(col,0.,1.),c.a);\n}\n");
+ const S=n=>gl.getUniformLocation(scene,n),P=n=>gl.getUniformLocation(post,n);
+ const X=S('xrow'),Y=S('yrow'),Z=S('zrow'),L=S('cap'),T=S('per'),K=S('kind'),E=S('eye'),F=S('selectedFlag');
+ const Px=P('px'),Sy=P('sy'),Per=P('per'),Mo=P('moving');
+ const vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.useProgram(scene);
+ const factor=isLab?.0005:.001;
+ gl.uniform1f(S('unitSize'),factor);gl.uniform1i(S('lab'),+isLab);
+ function buf(t,ar,use){let b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,ar,use||gl.STATIC_DRAW);return b}
+ const b=buf(gl.ARRAY_BUFFER,V,gl.DYNAMIC_DRAW);
+ upload=(l,r)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferSubData(gl.ARRAY_BUFFER,l*V.BYTES_PER_ELEMENT,V.subarray(l,r))};
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,V.BYTES_PER_ELEMENT===2?gl.SHORT:gl.FLOAT,false,V.BYTES_PER_ELEMENT*4,0);
+ buf(gl.ARRAY_BUFFER,C);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,4,0);
+ buf(gl.ELEMENT_ARRAY_BUFFER,I);
+ gl.bindVertexArray(null);
+ const frame=gl.createFramebuffer(),colTex=gl.createTexture(),depTex=gl.createTexture();
+ gl.useProgram(post);gl.uniform1i(P('colorMap'),0);gl.uniform1i(P('depthMap'),1);
+ let lastW=0,lastH=0;
+ function resize(w,h){
+  for(let j=0;j<2;j++){
+   gl.activeTexture(gl.TEXTURE0+j);
+   let t=j?depTex:colTex;
+   gl.bindTexture(gl.TEXTURE_2D,t);
+   for(let v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,j?gl.NEAREST:gl.LINEAR);
+   for(let v of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,v,gl.CLAMP_TO_EDGE);
+   gl.texImage2D(gl.TEXTURE_2D,0,j?gl.DEPTH_COMPONENT24:gl.RGBA8,w,h,0,j?gl.DEPTH_COMPONENT:gl.RGBA,j?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,j?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0)
+  }
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('offscreen depth');
+  lastW=w;lastH=h;
+ }
+ gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
+ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const batches=groups.map(([k,a,j,n])=>{
+  const o=items.get(k);let box=[Infinity,Infinity,-Infinity,-Infinity,Infinity,-Infinity];
+  if(!o)for(let i=j;i<j+n;i++){
+   let q=I[i]*4,x=V[q]*factor,y=V[q+1]*factor,z=V[q+2]*factor;
+   box[0]=Math.min(x,box[0]);box[1]=Math.min(y,box[1]);box[2]=Math.max(x,box[2]);box[3]=Math.max(y,box[3]);box[4]=Math.min(z,box[4]);box[5]=Math.max(z,box[5]);
+  }
+  return {k,a,j,n,o,box,m:surfaceType(k)}
+ });
+ function outside(box,planes){
+  for(let p of planes)if(p[0]*box[p[0]>0?2:0]+p[1]*box[p[1]>0?3:1]+p[2]*box[p[2]>0?5:4]+p[3]<-.06)return true;
+  return false;
+ }
+ return (cam,w,h)=>{
+  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+  if(w!==lastW||h!==lastH)resize(w,h);
+  gl.bindVertexArray(vao);gl.useProgram(scene);gl.enable(gl.DEPTH_TEST);
+  gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
+  gl.uniform4fv(X,cam.x);gl.uniform4fv(Y,cam.y);gl.uniform4fv(Z,cam.z);gl.uniform1f(T,+cam.persp);gl.uniform3fv(E,cam.p);
+  const planes=[cam.z];
+  for(let axis of [cam.x,cam.y])for(let sign of [-1,1])planes.push(cam.z.map((v,j)=>v+sign*axis[j]));
+  gl.disable(gl.BLEND);let semi=false;
+  for(let {k,a,j,n,o,box,m} of batches){
+   const z=layer(k,cam);if(z<0)continue;
+   if(cam.persp&&!/^(Door |B Gate )/.test(k)&&outside(o?bounds(o):box,planes))continue;
+   if(a&&!semi){semi=true;gl.enable(gl.BLEND);gl.depthMask(false)}
+   gl.uniform1f(F,k===highlighted?1:0);gl.uniform1i(K,m);gl.uniform1f(L,z);
+   gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,j*4)
+  }
+  gl.depthMask(true);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(post);
+  gl.uniform2f(Px,1/w,1/h);gl.uniform1f(Sy,Math.hypot(...cam.y.slice(0,3)));gl.uniform1f(Per,+cam.persp);
+  gl.uniform1f(Mo,+(walkMotion()||active.size>0));gl.drawArrays(gl.TRIANGLES,0,3)
+ };
+}
+function raster(cam,W,H,out){
+ const D=new Float32Array(W*H),v=new Float32Array(V.length),A=cam.x,B=cam.y,E=cam.z;
+ let alpha=false,tinting=false;let opacity=1;
+ function fill(x,y,z,r,g,b,l,m,d,s,t,u,i,j,k,R,G,B){
+  let ax=l-x,ay=m-y,bx=i-x,by=j-y,det=ax*by-bx*ay;
+  if(Math.abs(det)<.00001)return;
+  let x0=Math.max(0,Math.ceil(Math.min(x,l,i))),x1=Math.min(W-1,Math.floor(Math.max(x,l,i))),y0=Math.max(0,Math.ceil(Math.min(y,m,j))),y1=Math.min(H-1,Math.floor(Math.max(y,m,j)));
+  if(x0>x1||y0>y1)return;
+  let up=by/det,vp=-ay/det,uh=-bx/det,vh=ax/det;
+  for(let row=y0;row<=y1;row++){
+   let a=(x0-x)*up+(row-y)*uh,q=(x0-x)*vp+(row-y)*vh;
+   for(let col=x0,e=row*W+x0;col<=x1;col++,e++,a+=up,q+=vp){
+    let c=1-a-q;
+    if(c<-.00001||a<-.00001||q<-.00001)continue;
+    let depth=z*c+d*a+k*q;if(depth<D[e])continue;
+    let dest=e*4,al=alpha?opacity:1,orig=1-al; if(!alpha)D[e]=depth;
+    out[dest]=out[dest]*orig+al*(c*r+a*s+q*R);
+    out[dest+1]=out[dest+1]*orig+al*(c*g+a*t+q*G);
+    out[dest+2]=out[dest+2]*orig+al*(c*b+a*u+q*B);out[dest+3]=255;if(tinting){out[dest]*=.68;out[dest+1]=out[dest+1]*.68+66;out[dest+2]=out[dest+2]*.68+49}
+   }
+  }
+ }
+ function clip(a,b,c){
+  let p=[a,b,c].map(i=>[v[i],v[i+1],v[i+2],C[i],C[i+1],C[i+2]]),o=[];
+  for(let z=0;z<3;z++){
+   let a=p[z],b=p[(z+1)%3];
+   if(a[2]>=.04)o.push(a);
+   if((a[2]>=.04)!=(b[2]>=.04))o.push(a.map((x,k)=>x+(b[k]-x)*(.04-a[2])/(b[2]-a[2])));
+  }
+  let q=o.map(([x,y,z,r,g,b])=>[(1+x/z)*W*.5,(1-y/z)*H*.5,1/z,r,g,b]);
+  for(let t=2;t<q.length;t++)fill(...q[0],...q[t-1],...q[t]);
+ }
+ for(let [name,isGlass,start,count] of groups){
+  let cap=layer(name,cam);if(cap<0)continue;
+  alpha=isGlass;tinting=name===highlighted;
+  for(let j=start;j<start+count;j+=3){
+   let a=4*I[j],b=4*I[j+1],c=4*I[j+2];if(alpha)opacity=C[a+3]/255;
+   for(let z=j;z<j+3;z++){
+    let k=I[z]*4;if(v[k+3]!==0)continue;
+    let X=V[k]*.001,Y=V[k+1]*.001,Z=Math.min(V[k+2]*.001,cap);
+    let d=E[0]*X+E[1]*Y+E[2]*Z+E[3],x=A[0]*X+A[1]*Y+A[2]*Z+A[3],y=B[0]*X+B[1]*Y+B[2]*Z+B[3];
+    v[k]=x;v[k+1]=y;v[k+2]=d;v[k+3]=1;
+   }
+   let e=v[a+2],f=v[b+2],g=v[c+2];
+   if(Math.min(e,f,g)<.04){if(Math.max(e,f,g)>.04)clip(a,b,c);continue}
+   let x=cam.persp?1/e:1,y=cam.persp?1/f:1,z=cam.persp?1/g:1;
+   fill((1+v[a]*x)*W*.5,(1-v[a+1]*x)*H*.5,cam.persp?1/e:100-e,C[a],C[a+1],C[a+2],(1+v[b]*y)*W*.5,(1-v[b+1]*y)*H*.5,cam.persp?1/f:100-f,C[b],C[b+1],C[b+2],(1+v[c]*z)*W*.5,(1-v[c+1]*z)*H*.5,cam.persp?1/g:100-g,C[c],C[c+1],C[c+2]);
+  }
+ }
+}
+
+const items=new Map(),historyBack=[],historyForward=[];
+let highlighted='',selected='',editing=false,original,upload=null,step=.05,drag=null,batch=null,touched=false;
+const canEdit=()=>editing&&mode!=='inside'&&opt.equip;
+const isGone=k=>Boolean(items.get(k)?.del);
+function indexItems(){
+ original=V.slice();
+ for(const [k,a,start,n] of groups){
+  if(/^(B |Ground|Porch|Rear|Plinth|Wall |Trim |Door |Services|Roof|Shell)/.test(k))continue;
+  if(!items.has(k))items.set(k,{k,paths:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],x:0,y:0,z:0,r:0,del:false});
+  let o=items.get(k),l=Infinity,u=0;
+  for(let i=start;i<start+n;i++){l=Math.min(l,I[i]);u=Math.max(u,I[i])}
+  for(let j=l*4;j<=u*4;j+=4)for(let d=0;d<3;d++){o.lo[d]=Math.min(o.lo[d],V[j+d]/1000);o.hi[d]=Math.max(o.hi[d],V[j+d]/1000)}
+  o.paths.push([l*4,(u+1)*4,start,start+n]);
+ }
+ for(let o of items.values()){
+  o.cx=(o.lo[0]+o.hi[0])/2;o.cy=(o.lo[1]+o.hi[1])/2;
+  o.w=(o.hi[0]-o.lo[0])/2;o.d=(o.hi[1]-o.lo[1])/2;
+ }
+}
+function bounds(o){
+ const x=o.cx+o.x,y=o.cy+o.y,w=o.r%2?o.d:o.w,d=o.r%2?o.w:o.d;
+ return [x-w,y-d,x+w,y+d,o.lo[2]+o.z,o.hi[2]+o.z]
+}
+function transform(o){
+ const s=[0,1,0,-1][o.r],c=[1,0,-1,0][o.r];
+ let u=o.cx*1000,v=o.cy*1000,h=o.z*1000;
+ for(let [l,r] of o.paths){
+  for(let i=l;i<r;i+=4){
+   let a=original[i]-u,b=original[i+1]-v;
+   V[i]=Math.round(u+o.x*1000+c*a-s*b);V[i+1]=Math.round(v+o.y*1000+s*a+c*b);V[i+2]=Math.round(original[i+2]+h)
+  }
+  if(upload)upload(l,r)
+ }
+}
+function pack(){
+ let obj={};for(let o of items.values())if(o.x||o.y||o.z||o.r||o.del)obj[o.k]=[o.x,o.y,o.z,o.r,+o.del];
+ return JSON.stringify(obj)
+}
+function apply(data){
+ let props=JSON.parse(data);
+ for(let o of items.values()){
+  let a=props?.[o.k]??[0,0,0,0,0];
+  if(!Array.isArray(a)||a.length!==5||!a.every(Number.isFinite)||!Number.isInteger(a[3])||a[3]<0||a[3]>3||Math.abs(a[0])>31||Math.abs(a[1])>48||Math.abs(a[2])>3)continue;
+  let [x,y,z,r,del]=a;
+  if(o.x!==x||o.y!==y||o.z!==z||o.r!==r){Object.assign(o,{x,y,z,r});transform(o)}
+  o.del=!!del;
+ }
+ if(isGone(selected))selected='';
+}
+function snapshot(){return {data:pack(),which:selected}}
+function commit(before){
+ if(before&&before.data!==pack()){
+  historyBack.push(before);if(historyBack.length>150)historyBack.shift();historyForward.length=0;
+  remember();
+ }
+ updateUI();dirty()
+}
+function historyStep(redo){
+ finishInput();
+ let from=redo?historyForward:historyBack,to=redo?historyBack:historyForward,s=from.pop();if(!s)return;
+ to.push(snapshot());apply(s.data);selected=canEdit()&&!isGone(s.which)?s.which:'';
+ remember();updateUI();render();
+}
+const round4=x=>Math.round(x*10000)/10000;
+function children(o){
+ return [...items.values()].filter(a=>!a.del&&a.parent===o.k&&a.z===0);
+}
+function position(o,x,y,r=o.r){
+ const followers=children(o),dr=(r-o.r+4)%4,s=[0,1,0,-1][dr],c=[1,0,-1,0][dr];
+ let targets=[{p:o,x:o.cx+x,y:o.cy+y,r}];
+ for(let p of followers){
+  const dx=p.cx+p.x-o.cx-o.x,dy=p.cy+p.y-o.cy-o.y;
+  targets.push({p,x:o.cx+x+c*dx-s*dy,y:o.cy+y+s*dx+c*dy,r:(p.r+dr)%4})
+ }
+ let dx=0,dy=0;
+ for(let q of targets){
+  let w=q.r%2?q.p.d:q.p.w,d=q.r%2?q.p.w:q.p.d;
+  dx=lim(dx,-5.96+w-q.x,22.96-w-q.x);dy=lim(dy,-8.95+d-q.y,38.15-d-q.y)
+ }
+ for(let q of targets){
+  let p=q.p;p.r=q.r;p.x=round4(q.x+dx-p.cx);p.y=round4(q.y+dy-p.cy);
+  if(p.parent&&p===o){
+   let parent=items.get(p.parent),[x1,y1,x2,y2]=bounds(parent),cx=p.cx+p.x,cy=p.cy+p.y;
+   p.z=!parent.del&&cx>=x1&&cx<=x2&&cy>=y1&&cy<=y2?0:round4(.004-p.lo[2])
+  }
+  transform(p)
+ }
+}
+function rotateItem(dir){
+ let o=items.get(selected);if(!canEdit()||!o)return;
+ finishInput();let snap=snapshot();position(o,o.x,o.y,(o.r+dir+4)%4);commit(snap)
+}
+function removeItem(){
+ let o=items.get(selected);if(!o||!canEdit())return;
+ finishInput();let snap=snapshot();o.del=true;
+ for(let p of children(o)){p.z=round4(.004-p.lo[2]);transform(p)}
+ selected='';commit(snap);flash(o.k+' 삭제됨 · 실행 취소로 복원')
+}
+function rayHit(cam,w,h,x,y,hit){
+ const mx=(x-w/2)*cam.height/h,my=(h/2-y)*cam.height/h;
+ const [X,Y,Z]=cam.persp?cam.p:cam.p.map((a,i)=>a+cam.R[i]*mx+cam.U[i]*my);
+ const tangent=Math.tan(.5*fov*DEG)/lim(w/h*1.35,.697,1);
+ const [dx,dy,dz]=cam.persp?cam.F.map((v,i)=>v+((2*x-w)/h*cam.R[i]+(1-2*y/h)*cam.U[i])*tangent):cam.F;
+ let found='',dist=Infinity;
+ for(let o of items.values()){
+  if(o.del||(!cam.persp&&!accessible(o.k)))continue;
+  let [x1,y1,x2,y2,z1,z2]=bounds(o);
+  let a=(x1-X)/(dx||1e-18),b=(x2-X)/(dx||1e-18),c=(y1-Y)/(dy||1e-18),d=(y2-Y)/(dy||1e-18),e=(z1-Z)/dz,f=(z2-Z)/dz;
+  if(Math.max(0,Math.min(a,b),Math.min(c,d),Math.min(e,f))>Math.min(dist,Math.max(a,b),Math.max(c,d),Math.max(e,f)))continue;
+  for(let [l,u,start,end] of o.paths){
+   for(let j=start;j<end;j+=3){
+    let A=4*I[j],B=4*I[j+1],D=4*I[j+2],ax=V[A],ay=V[A+1],az=V[A+2];
+    let ex=V[B]-ax,ey=V[B+1]-ay,ez=V[B+2]-az,fx=V[D]-ax,fy=V[D+1]-ay,fz=V[D+2]-az;
+    let px=dy*fz-dz*fy,py=dz*fx-dx*fz,pz=dx*fy-dy*fx,det=px*ex+py*ey+pz*ez;
+    if(Math.abs(det)<1e-7)continue;
+    let tx=X*1000-ax,ty=Y*1000-ay,tz=Z*1000-az,beta=(tx*px+ty*py+tz*pz)/det;
+    if(beta<0||beta>1)continue;
+    let qx=ty*ez-tz*ey,qy=tz*ex-tx*ez,qz=tx*ey-ty*ex,gamma=(qx*dx+qy*dy+qz*dz)/det;
+    if(gamma<0||beta+gamma>1)continue;
+    let t=(fx*qx+fy*qy+fz*qz)/det/1000;
+    if(t>0&&t<dist){dist=t;found=o.k}
+   }
+  }
+ }
+ if(found&&hit){hit.x=X+dist*dx;hit.y=Y+dist*dy;hit.z=Z+dist*dz}
+ return found
+}
+function displacement(cam,dx,dy,H){
+ const a=dx*cam.height/H,b=-dy*cam.height/H/Math.max(-cam.F[2],.115);
+ return [a*cam.R[0]-b*cam.R[1],a*cam.R[1]+b*cam.R[0]]
+}
+function nudge(dx,dy,increment,repeat){
+ const X=cos(yaw)*dx+sin(yaw)*dy,Y=-sin(yaw)*dx+cos(yaw)*dy;
+ let o=items.get(selected);
+ if(canEdit()&&o){
+  if(!batch)batch=snapshot();
+  let delta=step*increment;
+  position(o,o.x+X*delta,o.y+Y*delta);
+  updateMetrics()
+ }else{
+  let d=increment*(mode==='inside'?.105:.135/scale);
+  focus[0]=lim(focus[0]+X*d,-6,23);
+  focus[1]=lim(focus[1]+Y*d,-9,38.2);
+  if(mode==='inside'){
+   $('where').textContent='자유 이동';
+   if($('spots').value!=='-1'){
+    $('spots').value='-1';
+   }
+  }
+ }
+ dirty()
+}
+
+const seed=JSON.parse($('seed').textContent),saveKey='geh.site.v3.'+seed.id;
+
+let autoSave=false,toastId,keyTimer,choiceSignature='';
+const dirs={KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+function flash(t){clearTimeout(toastId);$('toast').hidden=false;$('toast').textContent=t;toastId=setTimeout(()=>$('toast').hidden=true,2000)}
+function remember(){
+ try{localStorage.setItem(saveKey,pack());autoSave=true}catch(e){autoSave=false}
+}
+function initLayout(){
+ indexItems();prepareDoors();let initial=seed.layout;
+
+ apply(JSON.stringify(initial));updateUI()
+}
+function updateMetrics(){
+ let o=items.get(selected);
+ if(!o){$('metrics').textContent=zone&&hasCover()?'외피 표시 중':items.size?[...items.values()].filter(a=>!a.del&&accessible(a.k)).length+'개 항목 · '+(zone===1?'SKP 기준':zone===2?'영상 추정':'외부 포함'):'배치 불러오는 중';return}
+ let sign=n=>(n>0?'+':'')+(Math.round(n*1000)/10);
+ $('metrics').textContent='ΔX '+sign(o.x)+' cm　ΔY '+sign(o.y)+' cm　'+(360-90*o.r)%360+'°'
+}
+function updateUI(){
+ const enabled=editing&&mode!=='inside'&&!flat;
+ $('edit').setAttribute('aria-pressed',enabled);$('editor').hidden=!enabled;
+ document.body.classList.toggle('editing',enabled);
+ if(!enabled||!opt.equip||(selected&&!accessible(selected)))selected='';
+ if(!enabled)$('savebox').hidden=true;
+ $('pick').disabled=!opt.equip||(!!zone&&hasCover());let arr=[...items.values()].filter(o=>!o.del&&accessible(o.k)).map(o=>o.k),sig=arr.join('|');
+ if(choiceSignature!==sig){
+  choiceSignature=sig;$('pick').length=1;
+  let sections=new Map();
+  for(let k of arr){
+   let title=k.split(/\s*·\s*/)[0];
+   if(title===k||title.length>14)title='가구 및 장비';
+   if(!sections.has(title)){let el=document.createElement('optgroup');el.label=title;sections.set(title,el)}
+   let choice=document.createElement('option');choice.textContent=k;choice.value=k;sections.get(title).append(choice)
+  }
+  for(let section of sections.values())$('pick').append(section)
+ }
+ $('pick').value=selected;
+ for(let b of document.querySelectorAll('[data-way],#remove,#turn'))b.disabled=!selected;
+ $('undo').disabled=!historyBack.length;$('redo').disabled=!historyForward.length;
+ if(enabled)$('hint').textContent=zone&&hasCover()?'아치형 외피를 끄면 내부를 편집할 수 있습니다':!opt.equip?'가구·장비를 표시하면 편집할 수 있습니다':innerWidth<721?(selected?'드래그 또는 화살표로 이동':'물체를 눌러 선택'):(selected?'드래그 또는 WASD·방향키로 이동　·　R 회전　·　Delete 삭제　·　Esc 해제':'물체를 드래그해 이동　·　빈 곳을 드래그해 '+(mode==='plan'?'화면 이동':'회전')+'　·　WASD·방향키로 화면 이동');
+ updateMetrics()
+}
+function mark(cam,w,h){
+ const poly=$('frame'),o=items.get(selected);
+ $('outline').hidden=!o||!canEdit();
+ if(!o||!canEdit()){poly.setAttribute('points','');return}
+ let [l,b,r,t,z,u]=bounds(o),p=mode==='plan'?.033:.012;
+ let q=[[l-p,b-p],[l-p,t+p],[r+p,t+p],[r+p,b-p]].map(([x,y])=>{
+  let v=[x,y,u+.009];return [(1+dot(v,cam.x)+cam.x[3])*w/2,(1-dot(v,cam.y)-cam.y[3])*h/2].join(',')
+ });
+ poly.setAttribute('points',q.join(' '))
+}
+function finishInput(){
+ if(drag){let a=drag;drag=null;commit(a.before)}
+ if(batch){let a=batch;batch=null;commit(a)}
+}
+function pick(k){
+ finishInput();selected=k;if(k){opt.equip=true;$('equip').checked=true}
+ updateUI();dirty()
+}
+function pressDir(code,inc){
+ if(!dirs[code])return;
+ nudge(...dirs[code],inc);
+ clearTimeout(keyTimer);keyTimer=setTimeout(finishInput,700);
+}
+let cvs=$('model'),view=$('view'),draw,slow=false,ready=false,flat=false,pending=false,active=new Map(),timer;
+const modes=['orbit','plan','inside'],two=n=>String(n).padStart(2,'0');
+function sync(){
+ const inner=mode==='inside',small=innerWidth<720;
+ document.body.classList.toggle('inside',inner);
+ modes.forEach(k=>$(k).setAttribute('aria-pressed',k===mode));
+ $('stamp').hidden=!inner;
+ $('zones').hidden=inner;
+ for(let z=0;z<=2;z++){
+  $('area'+z).setAttribute('aria-pressed',z===zone);
+  $('area'+z).disabled=flat;
+ }
+ $('spots').value=String(idx);$('spots').disabled=flat;
+ $('where').textContent=stops[idx][0];
+ $('num').textContent=two(idx+1)+' / '+two(stops.length);
+ $('shell').disabled=mode!=='orbit';$('shell').checked=mode==='orbit'&&opt.shell;
+ $('lights').disabled=inner;$('lights').checked=inner||opt.lights;
+ $('wall').disabled=inner;$('low').disabled=inner||opt.wall==='cut'||mode==='plan';
+ $('hint').textContent=flat?'정적 미리보기':small?((inner?'드래그로 둘러보기':mode==='plan'?'드래그로 이동':'드래그로 회전')+' · 두 손가락 확대'):inner?'드래그로 둘러보기　·　WASD·방향키로 걷기':mode==='plan'?'드래그로 이동　·　휠로 확대':'드래그로 회전　·　휠로 확대　·　오른쪽 드래그로 이동';
+ updateUI();if(flat)$('static').src=still[+(mode==='plan')];
+}
+function render(){
+ pending=false;if(!ready||flat)return;
+ let W=view.clientWidth,H=view.clientHeight;
+ if(W<2||H<2)return;
+ const movingNow=walkMotion()||active.size>0;
+ let budget=slow?(movingNow?340000:1250000):(movingNow?1830000:4700000);
+ let ratio=Math.min(slow?(movingNow?.68:1.13):movingNow?1.15:Math.max(1.55,devicePixelRatio),Math.sqrt(budget/W/H),7900/Math.max(W,H));
+ let w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio));
+ if(w!==cvs.width||h!==cvs.height){cvs.width=w;cvs.height=h}
+ if(mode==='inside'&&view.style){
+   let horizon=lim(.5+.5*Math.tan(pitch)/Math.tan(.5*fov*DEG)*lim(w/h*1.35,.697,1),-.3,1.3)*100;
+   view.style.background='linear-gradient(#b7c9d8 '+(horizon-80)+'%,#e9edf0 '+(horizon-12)+'%,#d9dedf '+(horizon-6)+'%,#a9ae9f '+(horizon-4)+'%,#878876 '+horizon+'%,#b8b097 '+(horizon+4)+'%,#b6a889 '+(horizon+40)+'%)';
+ }else if(view.style)view.style.background='';
+ let cam=camera(w,h);updateDoors(cam);draw(cam,w,h);mark(cam,W,H);annotate(cam,W,H);
+}
+function dirty(){
+ if(!pending){
+  pending=true;
+  const paint=()=>{if(pending){clearTimeout(timer);render()}};
+  requestAnimationFrame(paint);timer=setTimeout(paint,75)
+ }
+}
+function jump(type,i=idx){
+ walkReset();
+ finishInput();active.clear();
+ if(flat&&type==='inside')return;
+ if(type!=='inside'){
+ if(mode==='inside'){
+   const here=placeName(...focus);
+   zone=here.startsWith('2동')?2:here.startsWith('1동')&&focus[1]>=0&&focus[1]<29.35?1:0;
+   opt.shell=zone===0
+  }
+ }
+ choose(type,i);sync();render()
+}
+function jumpStep(d){jump('inside',(idx+d+stops.length)%stops.length)}
+function zoom(n){
+ if(mode==='inside')fov=lim(fov*n,32,102);else scale=lim(scale/n,.42,16);
+ dirty()
+}
+function move(dx,dy,pan){
+ let W=view.clientWidth,H=view.clientHeight;
+ if((pan||mode==='plan')&&mode!=='inside'){
+  let c=camera(W,H);focus=focus.map((v,k)=>v+(dy*c.U[k]-dx*c.R[k])*c.height/H);
+ }else if(mode==='inside'){
+  yaw-=dx*DEG*fov/H;pitch=lim(pitch+dy*DEG*fov/H,-1.47,1.47);
+ }else{
+  yaw+=dx*.0075;pitch=lim(pitch-dy*.006,-1.568,-.07);
+ }
+ dirty()
+}
+function onCanvas(){
+ cvs.oncontextmenu=e=>e.preventDefault();
+ cvs.onpointerdown=e=>{
+  if(!ready)return;
+  cvs.setPointerCapture(e.pointerId);active.set(e.pointerId,[e.clientX,e.clientY,e.button]);
+  if(active.size>1){finishInput();return}
+  if(canEdit()&&e.button===0&&!e.shiftKey){
+   let r=cvs.getBoundingClientRect(),cam=camera(r.width,r.height);
+   let k=rayHit(cam,r.width,r.height,e.clientX-r.left,e.clientY-r.top);
+   pick(k);
+   if(k){
+    let o=items.get(k);
+    drag={id:e.pointerId,cam,h:r.height,x:e.clientX,y:e.clientY,o,ox:o.x,oy:o.y,before:snapshot(),moving:false}
+   }
+  }
+ };
+ cvs.onpointermove=e=>{
+  if(!active.has(e.pointerId))return;
+  let [x,y,b]=active.get(e.pointerId),X=e.clientX,Y=e.clientY;
+  active.set(e.pointerId,[X,Y,b]);
+  if(drag&&drag.id===e.pointerId){
+   let dx=X-drag.x,dy=Y-drag.y;
+   if(!drag.moving&&Math.hypot(dx,dy)<3)return;
+   drag.moving=true;
+   let [sx,sy]=displacement(drag.cam,dx,dy,drag.h);
+   let snap=e.altKey?.001:.01;
+   position(drag.o,drag.ox+Math.round(sx/snap)*snap,drag.oy+Math.round(sy/snap)*snap);
+   updateMetrics();dirty();return
+  }
+  if(active.size===1)move(X-x,Y-y,e.shiftKey||b!==0);
+  if(active.size===2){
+   let [u,v]=[...active].find(([id])=>id!==e.pointerId)[1];
+   let r=Math.hypot(x-u,y-v),s=Math.hypot(X-u,Y-v);
+   if(s>4&&r>4)zoom(r/s);
+   if(mode!=='inside')move((X-x)*.5,(Y-y)*.5,true)
+  }
+ };
+ cvs.onpointerup=cvs.onpointercancel=cvs.onlostpointercapture=e=>{if(drag&&drag.id===e.pointerId)finishInput();active.delete(e.pointerId);dirty()};
+ cvs.onwheel=e=>{e.preventDefault();zoom(Math.exp(lim(e.deltaY*(e.deltaMode?25:1)*(e.ctrlKey?.009:.0014),-.31,.31)))};
+ cvs.ondblclick=()=>spaceFrame.resetView();
+}
+modes.forEach(k=>$(k).onclick=()=>jump(k));
+function showZone(z,t='orbit'){
+ finishInput();selected='';zone=z;opt.shell=!z;opt.wall='auto';opt.low=false;
+ $('low').checked=false;$('wall').value='auto';$('shell').checked=opt.shell;
+ jump(t,homeStop[z])
+}
+for(let z=0;z<=2;z++)$('area'+z).onclick=()=>showZone(z,mode==='plan'&&z!==0?'plan':'orbit');
+stops.forEach(([label],i)=>{
+ let a=document.createElement('option');a.value=String(i);a.textContent=label;$('spots').append(a)
+});
+$('spots').onchange=e=>{jump('inside',Number(e.target.value));e.target.blur()};
+$('prev').onclick=()=>jumpStep(-1);$('next').onclick=()=>jumpStep(1);
+$('reset').onclick=()=>{if(mode==='orbit'){opt.wall='auto';opt.equip=true;opt.low=false;opt.lights=false;opt.doors=true;opt.shell=zone===0;$('wall').value='auto';for(let k of ['equip','low','lights','doors','shell'])$(k).checked=opt[k]}jump(mode)};
+$('plus').onclick=()=>zoom(.816);$('minus').onclick=()=>zoom(1.225);
+function settings(open){$('settings').hidden=!open;$('options').setAttribute('aria-expanded',open)}
+$('options').onclick=()=>settings($('settings').hidden);
+document.addEventListener('pointerdown',e=>{if(!$('settings').contains(e.target)&&!$('options').contains(e.target))settings(false)});
+for(let k of ['wall','low','equip','lights','doors','shell'])$(k).onchange=()=>{opt[k]=k==='wall'?$(k).value:$(k).checked;sync();render();$(k).blur()};
+new ResizeObserver(dirty).observe(view);
+addEventListener('resize',()=>{
+ if(mode!=='inside'&&horizontal!==(innerWidth>=innerHeight*1.22)){
+  finishInput(); active.clear();spaceFrame.reframe()
+ }
+ sync();dirty()
+});
+function software(){upload=null;
+ let replacement=document.createElement('canvas');replacement.id='model';replacement.setAttribute('aria-label','온실 3차원 모델');
+ cvs.replaceWith(replacement);cvs=replacement;slow=true;onCanvas();
+ let ctx=cvs.getContext('2d');
+ draw=(cam,w,h)=>{let pic=ctx.createImageData(w,h);raster(cam,w,h,pic.data);ctx.putImageData(pic,0,0)};
+}
+async function boot(){
+ showZone(1);
+ try{
+  await decode('./greenhouse/model.bin');initLayout();
+  try{
+   let gl=cvs.getContext('webgl2',{antialias:false,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:"high-performance"});
+   if(!gl)throw Error('CPU');
+   draw=gpu(gl);onCanvas();cvs.addEventListener('webglcontextlost',e=>{e.preventDefault();software();dirty()});
+  }catch(e){if(e.message!=='CPU')console.warn(e);software()}
+  ready=true;try{render()}catch(err){if(slow)throw err;console.warn(err);software();render()}$('static').hidden=true;
+ }catch(e){
+  console.warn(e);flat=true;mode='orbit';$('static').hidden=false;cvs.hidden=true;
+  $('edit').disabled=true;$('inside').disabled=true;$('options').disabled=true;$('tools').hidden=true;
+  sync()
+ }
+ $('loading').hidden=true;updateUI();
+}
+$('static').src=still[0];
+const isLab=false;
+const doorSpecs=[{"group": "Door S", "x": 5.625, "y": -0.025, "width": 0.85, "axis": "x", "tx": 0, "ty": 0, "hinge": [6.047, -0.025], "angleDeg": 90, "radius": 0.85, "side": -1}, {"group": "B Gate FrontOuter L", "x": 13.2, "y": 3.919, "width": 2.2, "axis": "x", "tx": -1.08, "ty": 0}, {"group": "B Gate FrontOuter R", "x": 13.2, "y": 3.919, "width": 2.2, "axis": "x", "tx": 1.08, "ty": 0}, {"group": "B Gate FrontInner L", "x": 13.2, "y": 5.401, "width": 2.2, "axis": "x", "tx": -1.08, "ty": 0}, {"group": "B Gate FrontInner R", "x": 13.2, "y": 5.401, "width": 2.2, "axis": "x", "tx": 1.08, "ty": 0}, {"group": "B Gate RearInner L", "x": 13.2, "y": 27.319, "width": 2.2, "axis": "x", "tx": -1.08, "ty": 0}, {"group": "B Gate RearInner R", "x": 13.2, "y": 27.319, "width": 2.2, "axis": "x", "tx": 1.08, "ty": 0}, {"group": "B Gate RearOuter L", "x": 13.2, "y": 29.081, "width": 2.2, "axis": "x", "tx": -1.08, "ty": 0}, {"group": "B Gate RearOuter R", "x": 13.2, "y": 29.081, "width": 2.2, "axis": "x", "tx": 1.08, "ty": 0}, {"group": "Door A1 L", "x": 3.145, "y": 13.4, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 12.762], "angleDeg": -165, "radius": 0.5, "side": 1}, {"group": "Door A1 R", "x": 3.145, "y": 13.4, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 14.038], "angleDeg": 165, "radius": 0.8, "side": 1}, {"group": "Door A2 L", "x": 3.145, "y": 16.35, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 15.712], "angleDeg": -165, "radius": 0.5, "side": 1}, {"group": "Door A2 R", "x": 3.145, "y": 16.35, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 16.988], "angleDeg": 165, "radius": 0.8, "side": 1}, {"group": "Door A3 L", "x": 3.145, "y": 19.299999999999997, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 18.662], "angleDeg": -165, "radius": 0.5, "side": 1}, {"group": "Door A3 R", "x": 3.145, "y": 19.299999999999997, "width": 1.3000000000000007, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.178, 19.938], "angleDeg": 165, "radius": 0.8, "side": 1}, {"group": "Door A4a", "x": 3.145, "y": 22.05, "width": 0.8999999999999986, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.112, 21.612], "angleDeg": 90, "radius": 0.9, "side": -1}, {"group": "Door A4b", "x": 3.145, "y": 25.15, "width": 0.8999999999999986, "axis": "y", "tx": 0, "ty": 0, "hinge": [3.112, 25.588], "angleDeg": -90, "radius": 0.9, "side": -1}, {"group": "Door A8 L", "x": 4.675, "y": 14.3, "width": 1.4000000000000004, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 13.612], "angleDeg": 165, "radius": 0.5, "side": -1}, {"group": "Door A8 R", "x": 4.675, "y": 14.3, "width": 1.4000000000000004, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 14.988], "angleDeg": -165, "radius": 0.9, "side": -1}, {"group": "Door A7 L", "x": 4.675, "y": 19.200000000000003, "width": 1.4499999999999993, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 18.487], "angleDeg": 165, "radius": 0.5, "side": -1}, {"group": "Door A7 R", "x": 4.675, "y": 19.200000000000003, "width": 1.4499999999999993, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 19.913], "angleDeg": -165, "radius": 0.95, "side": -1}, {"group": "Door A6 L", "x": 4.675, "y": 24.058999999999997, "width": 1.4499999999999993, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 23.346], "angleDeg": 165, "radius": 0.5, "side": -1}, {"group": "Door A6 R", "x": 4.675, "y": 24.058999999999997, "width": 1.4499999999999993, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.642, 24.772], "angleDeg": -165, "radius": 0.95, "side": -1}, {"group": "Door Office", "x": 4.175, "y": 9.875, "width": 0.9499999999999993, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.208, 10.338], "angleDeg": 165, "radius": 0.95, "side": 1}, {"group": "Door A9 L", "x": 5.725, "y": 7.699999999999999, "width": 1.7999999999999998, "axis": "y", "tx": 0, "ty": 0, "hinge": [5.692, 6.812], "angleDeg": 90, "radius": 0.9, "side": -1}, {"group": "Door A9 R", "x": 5.725, "y": 7.699999999999999, "width": 1.7999999999999998, "axis": "y", "tx": 0, "ty": 0, "hinge": [5.692, 8.588], "angleDeg": -90, "radius": 0.9, "side": -1}, {"group": "Door Stock L", "x": 4.175, "y": 1.725, "width": 1.8499999999999999, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.142, 0.812], "angleDeg": 90, "radius": 0.925, "side": -1}, {"group": "Door Stock R", "x": 4.175, "y": 1.725, "width": 1.8499999999999999, "axis": "y", "tx": 0, "ty": 0, "hinge": [4.208, 2.638], "angleDeg": 90, "radius": 0.925, "side": 1}, {"group": "Door A5 L", "x": 3.91, "y": 26.625, "width": 1.4800000000000004, "axis": "x", "tx": 0, "ty": 0, "hinge": [3.182, 26.592], "angleDeg": -90, "radius": 0.88, "side": -1}, {"group": "Door A5 R", "x": 3.91, "y": 26.625, "width": 1.4800000000000004, "axis": "x", "tx": 0, "ty": 0, "hinge": [4.638, 26.592], "angleDeg": 90, "radius": 0.6, "side": -1}, {"group": "Door Rear L", "x": 6.075, "y": 29.325, "width": 1.8499999999999996, "axis": "x", "tx": 0, "ty": 0, "hinge": [5.162, 29.292], "angleDeg": -90, "radius": 0.925, "side": -1}, {"group": "Door Rear R", "x": 6.075, "y": 29.325, "width": 1.8499999999999996, "axis": "x", "tx": 0, "ty": 0, "hinge": [6.988, 29.292], "angleDeg": 90, "radius": 0.925, "side": -1}, {"group": "Door Lobby R", "x": 4.95, "y": 3.95, "width": 1.5, "axis": "x", "tx": 0, "ty": 0, "hinge": [5.688, 3.917], "angleDeg": 90, "radius": 0.95, "side": -1}, {"group": "Door Hall L", "x": 4.95, "y": 5.85, "width": 1.5, "axis": "x", "tx": 0, "ty": 0, "hinge": [4.212, 5.817], "angleDeg": -90, "radius": 0.75, "side": -1}, {"group": "Door Hall R", "x": 4.95, "y": 5.85, "width": 1.5, "axis": "x", "tx": 0, "ty": 0, "hinge": [5.688, 5.817], "angleDeg": 90, "radius": 0.75, "side": -1}];
+// Door leaves are independent of the static door frames and editable furniture.
+// Use absolute rest-pose coordinates to avoid accumulating drift on repeated crossings.
+const leaves=[];
+function prepareDoors(){
+ const units=isLab?2000:1000;
+ for(const d of doorSpecs){
+  const spans=[];
+  if(d.vertices)spans.push(d.vertices.map(i=>4*i));
+  else for(const [k,glass,j,n] of groups)if(k===d.group){
+   let lo=Infinity,hi=-1;
+   for(let p=j;p<j+n;p++){lo=Math.min(lo,I[p]);hi=Math.max(hi,I[p])}
+   spans.push([lo*4,(hi+1)*4]);
+  }
+  if(!spans.length)continue;
+  const [cx,cy]=(d.hinge||[0,0]).map(n=>n*units);
+  if(d.rotateClosed180)for(const [lo,hi] of spans)for(let i=lo;i<hi;i+=4){
+   original[i]=2*d.x*units-original[i];original[i+1]=2*d.y*units-original[i+1];
+  }
+  leaves.push({...d,spans,cx,cy,last:-1,dx:(d.tx||0)*units,dy:(d.ty||0)*units});
+ }
+}
+function fractionAt(d,px,py){
+ const horizontal=d.axis==='x';
+ const across=horizontal?py-d.y:px-d.x,dist=Math.abs(across),along=Math.abs(horizontal?px-d.x:py-d.y);
+ const edge=d.width/2;
+ if(!d.hinge||!d.radius){
+  const near=d.hinge?1.62:1.44,full=d.hinge?.91:.35;
+  const t=lim((near-dist)/(near-full),0,1)*lim((edge+.36-along)/.32,0,1);
+  return t*t*(3-2*t)
+ }
+ // On approach from the swing side, start before the viewer reaches the
+ // circular arc. From behind, wait until the viewer is closer to the door.
+ const front=across*d.side>0,reach=Math.max(d.radius,d.group.startsWith('Door A5 ')? .88:0)+.12;
+ const openAt=front?reach:.22;
+ let t=lim((openAt+(front?.62:.57)-dist)/(front?.62:.57),0,1)*lim((edge+.32-along)/.32,0,1);
+ if(front&&dist>.04){
+  const r=Math.hypot(px-d.hinge[0],py-d.hinge[1]);
+  const safety=lim((reach+.39-r)/.39,0,1);
+  t=Math.max(t,safety*lim(dist/.13,0,1))
+ }
+ return t*t*(3-2*t)
+}
+function updateDoors(cam){
+ for(const d of leaves){
+  const t=cam.persp?fractionAt(d,focus[0],focus[1]):0;
+  if(t===d.last)continue;
+  d.last=t;
+  const a=(d.angleDeg||0)*Math.PI/180*t,c=Math.cos(a),s=Math.sin(a);
+  for(const [lo,hi] of d.spans){
+   for(let i=lo;i<hi;i+=4){
+    const u=original[i]-d.cx,v=original[i+1]-d.cy;
+    V[i]=Math.round(d.cx+u*c-v*s+t*d.dx);
+    V[i+1]=Math.round(d.cy+v*c+u*s+t*d.dy);
+   }
+   if(upload)upload(lo,hi)
+  }
+ }
+}
+
+// A* over greenhouse coordinates in metres. The collision predicate is the same
+// one used by the player. Only the occupancy cache survives between queries;
+// a newly built footprint (moved/deleted furniture) invalidates it by identity.
+function planWalk(overlap,startXY,goalXY){
+ const x0=-6,y0=-9,x1=23,y1=38.2,D=32;
+ const W=Math.floor((x1-x0)*D)+1,H=Math.floor((y1-y0)*D)+1;
+ const start=startXY.slice(0,2),goal=goalXY.slice(0,2);
+ const valid=([x,y])=>x>=x0&&y>=y0&&x<=x1&&y<=y1&&!overlap(x,y);
+ if(!valid(start)||!valid(goal))return [];
+ const cache=planWalk.cache;
+ if(!cache||cache.fn!==overlap)planWalk.cache={fn:overlap,flags:new Uint8Array(W*H),grades:new Uint8Array(W*H)};
+ const {flags,grades}=planWalk.cache;
+ function free(x,y){
+  if(x<0||x>=W||y<0||y>=H)return false;
+  const i=x+y*W;
+  if(!flags[i])flags[i]=overlap(Math.min(x1,x0+(x+.5)/D),Math.min(y1,y0+(y+.5)/D))?1:2;
+  return flags[i]===2;
+ }
+ function grade(x,y){
+  if(!free(x,y))return 0;
+  const i=x+y*W;
+  if(grades[i])return grades[i];
+  for(let r=2;r<=5;r+=3){
+   if(!free(x+r,y)||!free(x-r,y)||!free(x,y+r)||!free(x,y-r)||
+      !free(x+r,y+r)||!free(x-r,y+r)||!free(x+r,y-r)||!free(x-r,y-r))return grades[i]=r===2?1:2;
+  }
+  return grades[i]=3;
+ }
+ // Visit each crossed collision cell, even for a coarse edge or a long shortcut.
+ function sight(a,b,required=1){
+  const ax=(a[0]-x0)*D,ay=(a[1]-y0)*D,bx=(b[0]-x0)*D,by=(b[1]-y0)*D;
+  let x=Math.floor(ax),y=Math.floor(ay);
+  const u=Math.floor(bx),v=Math.floor(by),sx=Math.sign(bx-ax),sy=Math.sign(by-ay);
+  const dx=Math.abs(bx-ax),dy=Math.abs(by-ay);
+  let tx=(sx>0?x+1-ax:ax-x)*dy,ty=(sy>0?y+1-ay:ay-y)*dx;
+  function pass(p,q){return required===1?free(p,q):grade(p,q)>=required}
+  if(!pass(x,y))return false;
+  while(x!==u||y!==v){
+   if(x!==u&&y!==v&&Math.abs(tx-ty)<1e-9){
+    if(!pass(x+sx,y)||!pass(x,y+sy))return false;
+    x+=sx;y+=sy;tx+=dy;ty+=dx;
+   }else if(y===v||(x!==u&&tx<ty)){x+=sx;tx+=dy}
+   else{y+=sy;ty+=dx}
+   if(!pass(x,y))return false;
+  }
+  return true;
+ }
+ if(sight(start,goal,3))return [goal];
+ function search(stride){
+  const shift=Math.floor(stride/2),w=Math.ceil((W-shift)/stride),h=Math.ceil((H-shift)/stride);
+  const best=new Float64Array(w*h).fill(Infinity),from=new Int32Array(w*h),done=new Uint8Array(w*h);
+  const point=(x,y)=>[Math.min(x1,x0+(shift+x*stride+.5)/D),Math.min(y1,y0+(shift+y*stride+.5)/D)];
+  const gx=((goal[0]-x0)*D-shift-.5)/stride,gy=((goal[1]-y0)*D-shift-.5)/stride;
+  const sx=((start[0]-x0)*D-shift-.5)/stride,sy=((start[1]-y0)*D-shift-.5)/stride;
+  // Binary min-heap. A small heuristic bias favours straight approaches.
+  const heap=[];
+  function offer(x,y,g,prev){
+   let k=x+y*w;
+   if(done[k]||best[k]<=g)return;
+   best[k]=g;from[k]=prev;
+   const f=g+1.17*Math.hypot(gx-x,gy-y);
+   let i=heap.length;
+   while(i>0){
+    const p=(i-1)>>1;if(heap[p][0]<=f)break;
+    heap[i]=heap[p];i=p
+   }
+   heap[i]=[f,k]
+  }
+  function pop(){
+   const first=heap[0][1],tail=heap.pop();
+   if(heap.length){
+    let i=0;
+    for(;;){
+     let j=2*i+1;
+     if(j>=heap.length)break;
+     if(j+1<heap.length&&heap[j+1][0]<heap[j][0])j++;
+     if(tail[0]<=heap[j][0])break;
+     heap[i]=heap[j];i=j
+    }
+    heap[i]=tail
+   }
+   return first
+  }
+  for(let y=Math.max(0,Math.floor(sy)-1);y<=Math.min(h-1,Math.ceil(sy)+1);y++){
+   for(let x=Math.max(0,Math.floor(sx)-1);x<=Math.min(w-1,Math.ceil(sx)+1);x++){
+    if(sight(start,point(x,y)))offer(x,y,Math.hypot(x-sx,y-sy),-1);
+   }
+  }
+  const price=[Infinity,3.5,1.55,1];
+  while(heap.length){
+   const k=pop();if(done[k])continue;
+   done[k]=1;
+   const x=k%w,y=(k/w)|0,p=point(x,y);
+   if(Math.abs(x-gx)<=1.6&&Math.abs(y-gy)<=1.6&&sight(p,goal)){
+    const path=[goal];
+    for(let i=k;i!==-1;i=from[i])path.push(point(i%w,(i/w)|0));
+    path.push(start);return path.reverse()
+   }
+   for(let ny=y-1;ny<=y+1;ny++)for(let nx=x-1;nx<=x+1;nx++){
+    if(nx<0||nx>=w||ny<0||ny>=h||done[nx+ny*w])continue;
+    const g=best[k]+(nx===x||ny===y?1:Math.SQRT2)*price[grade(shift+nx*stride,shift+ny*stride)];
+    if(g>=best[nx+ny*w]||!sight(p,point(nx,ny)))continue;
+    offer(nx,ny,g,k)
+   }
+  }
+  return null;
+ }
+ const path=search(4)||search(1);
+ if(!path)return [];
+ const out=[];
+ for(let i=0;i<path.length-1;){
+  let end=i+1;
+  for(let min=3;min>=1;min--){
+   let j=i+1;
+   while(j<path.length&&sight(path[i],path[j],min))j++;
+   if(j>i+2){end=j-1;break}
+  }
+  if(end===path.length-1||Math.hypot(path[end][0]-path[i][0],path[end][1]-path[i][1])>1e-7)out.push(path[end]);
+  i=end
+ }
+ return out;
+}
+
+// Rebuild the footprint from transformed, visible geometry when edits change.
+// Horizontal slices retain actual openings in partitions and between benches.
+function walkFootprint(limits){
+ const [xmin,xmax,ymin,ymax]=limits;
+ const density=32,margin=12,W=Math.ceil((xmax-xmin)*density)+2*margin,H=Math.ceil((ymax-ymin)*density)+2*margin;
+ const grid=new Uint8Array(W*H),units=isLab?2000:1000,scaleXY=density/units,ox=margin-xmin*density,oy=margin-ymin*density;
+ const cuts=[.32,.77,.89,1.33,1.54].map(h=>h*units);
+ function segment(a,b,c,h){
+  const f=(h-V[a+2])/(V[b+2]-V[a+2]),g=(h-V[a+2])/(V[c+2]-V[a+2]);
+  let x=ox+(V[a]+f*(V[b]-V[a]))*scaleXY,y=oy+(V[a+1]+f*(V[b+1]-V[a+1]))*scaleXY;
+  const dx=ox+(V[a]+g*(V[c]-V[a]))*scaleXY-x,dy=oy+(V[a+1]+g*(V[c+1]-V[a+1]))*scaleXY-y;
+  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*1.4));
+  for(let i=0;i<=steps;i++,x+=dx/steps,y+=dy/steps)if(x>0&&y>0&&x<W&&y<H)grid[(y|0)*W+(x|0)]=1;
+ }
+ for(const [k,glass,j,n] of groups){
+  if(/^B Gate /.test(k)&&k!=='B Gate Exit')continue;
+  if(k==="Door Lobby L"?opt.doors===false:/^(Door |Ground|Plinth|B Plinth|Services|Roof|B Roof|Trim )/.test(k)||isGone(k)||(!opt.equip&&items.has(k)))continue;
+  for(let t=j;t<j+n;t+=3){
+   let a=I[t]*4,b=I[t+1]*4,c=I[t+2]*4;
+   const za=V[a+2],zb=V[b+2],zc=V[c+2],lo=Math.min(za,zb,zc),hi=Math.max(za,zb,zc);
+   if(lo===hi||lo>cuts[4]||hi<=cuts[0])continue;
+   for(let h of cuts){
+    if(h<lo||h>=hi)continue;
+    const i=za>h,l=zb>h,m=zc>h;
+    if(l===m)segment(a,b,c,h);else if(i===m)segment(b,a,c,h);else segment(c,a,b,h)
+   }
+  }
+ }
+ // At close range each door is fully open. Reserve that leaf, including
+ // the protruding knob, for both the player and the route planner.
+ if(!isLab&&opt.doors!==false)for(const d of doorSpecs){
+  if(!d.radius)continue;
+  const [hx,hy]=d.hinge, a=d.angleDeg*Math.PI/180, sn=Math.sin(a), cs=Math.cos(a);
+  const acrossX=d.axis==='y', dir=Math.sign(a)*d.side*(acrossX?-1:1);
+  for(let t=0;t<d.radius;t+=.014){
+   const knob=(d.radius>.56&&Math.abs(t-(d.radius-.08))<.045);
+   const reach=knob?.09:.036;
+   for(let v=-reach;v<=reach;v+=.014){
+    const along=(t-.003)*dir, perp=v-(d.group==='Door S'?0:.033*d.side);
+    const u=acrossX?perp:along, w=acrossX?along:perp;
+    const x=ox+density*(hx+u*cs-w*sn),y=oy+density*(hy+w*cs+u*sn);
+    grid[(y|0)*W+(x|0)]=1;
+   }
+  }
+ }
+ // Count nearby filled samples, allowing an overlapping spawn to back out.
+ const disk=[];
+ for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if(i*i+j*j<=24)disk.push(i+j*W);
+ return function overlap(x,y){
+  let center=((x*density+ox)|0)+((y*density+oy)|0)*W,total=0;
+  for(let k=0;k<disk.length;k++)total+=grid[center+disk[k]];
+  return total;
+ };
+}
+var walkSystem;
+function walkReset(){if(walkSystem)walkSystem.reset()}
+function walkMotion(){return !!walkSystem&&mode==='inside'&&walkSystem.moving()}
+function installWalk(){
+ if(typeof window==='undefined'||walkSystem||!$('walkHUD'))return;
+ const keys=new Set(),taps=new Set(),pad=$('walkPad'),knob=pad.querySelector('i'),look=$('walkLook'),pass=$('walkPass'),full=$('walkFull');
+ const limits=isLab?[-3.54,8.32,.14,7.95]:[-6,23,-9,38.2],reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+ const enabled=()=>ready&&!flat&&mode==='inside',locked=()=>document.pointerLockElement===cvs;
+ let frame=0,prev=0,vx=0,vy=0,phase=0,bob=0,eye=0,id=null,px=0,py=0,ghost=false,escTime=-Infinity;
+ let overlap,layout='',check=true,unlockTimer=0,turn=false,stepActive=false;
+ let route=[],destination='',arrival=null;
+ const lookAtStop={'2.97,28.20':60,'2.77,23.60':26,'4.52,6.59':66,'5.445,2.06':65,'3.91,27.93':27,'3.91,24.90':58};
+ const chooser=isLab?null:$('travel'),cancel=isLab?null:$('stopWalk');
+ function endRoute(){
+  route=[];
+  if(chooser){chooser.hidden=false;cancel.hidden=true;chooser.value=''}
+ }
+ function refreshWalls(){
+  const v=String(opt.doors)+opt.equip+pack();
+  if(!overlap||v!==layout){overlap=walkFootprint(limits);layout=v}
+  check=false;
+ }
+ if(chooser){
+  chooser.onchange=()=>{
+   if(!enabled()||!chooser.value)return;
+   const selectedGoal=chooser.value, goal=selectedGoal.split(',').map(Number);
+   destination=chooser.selectedOptions?.[0]?.textContent||'목적지';
+   chooser.blur();stop();
+   refreshWalls();
+   if(ghost){ghost=false;pass.setAttribute('aria-pressed','false')}
+   arrival=stops[lookAtStop[selectedGoal]??-1]?.[4];
+   if(Math.hypot(focus[0]-goal[0],focus[1]-goal[1])<.035){flash('이미 도착했습니다.');return}
+   route=planWalk(overlap,focus,goal);
+   if(!route.length){flash('길이 막혔습니다. 통로 안쪽으로 이동하거나 배치를 확인해 주세요.');return}
+   chooser.hidden=true;cancel.hidden=false;flash(destination+'까지 걸어갑니다.');schedule();
+  };
+  cancel.onclick=()=>{stop();dirty()};
+ }
+ function follow(dt){
+  const [x,y]=route[0],dx=x-focus[0],dy=y-focus[1],r=Math.hypot(dx,dy);
+  const dr=Math.min(r,1.68*dt),heading=Math.atan2(dx,dy);
+  let aim=heading,tilt=-.16;
+  if(arrival&&route.length===1&&r<1.75){
+   const a=arrival[0]-x,b=arrival[1]-y,angle=Math.atan2(a,b)-heading;
+   let s=lim((1.75-r)/1.35,0,1);s=s*s*(3-2*s);
+   aim+=Math.atan2(Math.sin(angle),Math.cos(angle))*s;
+   tilt+=(Math.atan2(arrival[2]-1.59,Math.hypot(a,b))-tilt)*s;
+  }
+  const delta=aim-yaw;
+  yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*9));
+  pitch+=(tilt-pitch)*(1-Math.exp(-dt*7));
+  // The planner verifies each straight segment using this layout's collision grid.
+  const nx=r<=dr?x:focus[0]+dx*dr/r,ny=r<=dr?y:focus[1]+dy*dr/r;
+  if(overlap(nx,ny)){stop();flash('통로에 장애물이 있어 멈췄습니다.');dirty();return}
+  focus[0]=nx;focus[1]=ny;
+  phase+=dr*9.5;eye=(eye||focus[2]);eye+=(1.59+floor(nx,ny)-eye)*(1-Math.exp(-dt*12));
+  focus[2]=eye+(reduce?.matches?0:.009*sin(phase));
+  if(r<=dr)route.shift();
+  stepActive=!!route.length;
+  if(stepActive)frame=requestAnimationFrame(tick);
+  else{
+   focus[2]=1.59+floor(nx,ny);
+   endRoute();flash(destination+'에 도착했습니다.');
+  }
+  render();
+ }
+ function endPad(){id=null;px=py=0;knob.style.transform=''}
+ function stop(){
+  endRoute();keys.clear();taps.clear();endPad();cancelAnimationFrame(frame);clearTimeout(unlockTimer);
+  frame=prev=vx=vy=phase=bob=eye=0;stepActive=turn=false;check=true;
+ }
+ function reset(){
+  stop();
+  if(locked())document.exitPointerLock();
+ }
+ walkSystem={reset,moving:()=>stepActive||turn};
+ function schedule(){
+  if(!frame){prev=performance.now();frame=requestAnimationFrame(tick)}
+ }
+ function floor(x,y){return (!isLab&&x>10.75&&x<15.65&&y>9&&y<25) ? .13 : 0}
+ function tick(now){
+  frame=0;
+  if(!enabled()||document.hidden||!$('settings').hidden||document.querySelector('dialog[open]')){stop();return}
+  if(!ghost&&(check||!overlap))refreshWalls();
+  let dt=lim((now-prev)/1000,.002,.09);prev=now;
+  if(route.length){follow(dt);return}
+  let dx=px,dy=py;
+  for(let code of taps)if(!keys.has(code)){
+   dx+=dirs[code][0];dy+=dirs[code][1];dt=Math.max(dt,1/60);
+  }
+  taps.clear();
+  for(let key of keys){let d=dirs[key];if(d){dx+=d[0];dy+=d[1]}}
+  let speed=1.68/Math.max(1,Math.hypot(dx,dy));
+  let alpha=1-Math.exp(-dt*(dx||dy?16:23));
+  vx+=((cos(yaw)*dx+sin(yaw)*dy)*speed-vx)*alpha;
+  vy+=((-sin(yaw)*dx+cos(yaw)*dy)*speed-vy)*alpha;
+  const [x,y,z]=focus,[xmin,xmax,ymin,ymax]=limits;
+  const steps=Math.max(1,Math.ceil(Math.hypot(vx,vy)*dt*45));
+  for(let i=0;i<steps;i++){
+   let [a,b]=focus,u=lim(a+vx*dt/steps,xmin,xmax),v=lim(b+vy*dt/steps,ymin,ymax);
+   if(ghost||overlap(u,b)<=overlap(a,b))focus[0]=u;
+   if(ghost||overlap(focus[0],v)<=overlap(focus[0],b))focus[1]=v;
+  }
+  const travel=Math.hypot(focus[0]-x,focus[1]-y);
+  phase+=travel*9.5;
+  bob+=((reduce?.matches?0:.011*Math.min(1,travel/(dt*1.5))*sin(phase))-bob)*(1-Math.exp(-dt*25));
+  const goal=1.59+floor(focus[0],focus[1]);
+  eye=eye||z;eye+=(goal-eye)*(1-Math.exp(-dt*12));
+  focus[2]=eye+bob;
+  stepActive=!!(dx||dy)||Math.hypot(vx,vy)>.014||Math.abs(eye-goal)>.003||Math.abs(bob)>.001;
+  if(stepActive)frame=requestAnimationFrame(tick);
+  else {focus[2]=goal;vx=vy=bob=0;eye=goal}
+  render();
+ }
+ const typing=e=>e.target?.matches?.('select,input,textarea,[contenteditable]')||e.target?.isContentEditable;
+ window.addEventListener('keydown',e=>{
+  if(!enabled())return;
+  let code=e.code||e.key;
+  if(code==='Escape'&&route.length){stop();dirty();e.stopImmediatePropagation();return}
+  if(code==='Escape'&&(locked()||performance.now()-escTime<180)){
+   e.stopImmediatePropagation();if(locked())document.exitPointerLock();return;
+  }
+  if(!dirs[code])return;
+  if(e.metaKey||e.ctrlKey||e.altKey||typing(e)||!$('settings').hidden||document.querySelector('dialog[open]')){
+   if(dirs[code])e.stopImmediatePropagation();
+   return
+  }
+  if(dirs[code]){endRoute();e.preventDefault();e.stopImmediatePropagation();schedule()}
+  if(dirs[code]&&!keys.has(code))taps.add(code);
+  keys.add(code)
+ },true);
+ window.addEventListener('keyup',e=>{
+  const code=e.code||e.key;
+  keys.delete(code);
+ },true);
+ for(let ev of ['blur','pagehide'])window.addEventListener(ev,()=>{if(enabled()){stop();dirty()}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+ document.addEventListener('focusin',e=>{if(enabled()&&typing(e))stop()});
+ if(!isLab)$('doors').addEventListener('change',()=>{stop();check=true});
+ $('equip').addEventListener('change',()=>{stop();check=true});
+ function dragPad(e){
+  if(e.pointerId!==id)return;
+  let r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  let d=Math.max(r.width*.30,Math.hypot(x,y));
+  px=x/d;py=-y/d;
+  knob.style.transform='translate('+(px*r.width*.30)+'px,'+(-py*r.height*.30)+'px)';
+  schedule()
+ }
+ pad.onpointerdown=e=>{
+  if(!enabled()||id!==null)return;
+  endRoute();e.preventDefault();pad.setPointerCapture(e.pointerId);id=e.pointerId;dragPad(e)
+ };
+ pad.onpointermove=dragPad;
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(id===e.pointerId)endPad()};
+ pass.onclick=()=>{
+  endRoute();ghost=!ghost;check=true;pass.setAttribute('aria-pressed',String(ghost));
+  flash(ghost?'벽과 장비를 통과합니다.':'벽과 장비 앞에서 멈춥니다.')
+ };
+ function fallback(){flash('화면을 드래그해 시선을 돌리세요.')}
+ look.hidden=!cvs.requestPointerLock;
+ look.onclick=()=>{
+  if(!enabled())return;
+  if(locked())return document.exitPointerLock();
+  try{cvs.requestPointerLock()?.catch(fallback)}catch(e){fallback()}
+ };
+ document.addEventListener('pointerlockerror',fallback);
+ document.addEventListener('pointerlockchange',()=>{
+  let on=locked();
+  if(on&&!enabled()){document.exitPointerLock();return}
+  active.clear();$('walkAim').hidden=!on;look.setAttribute('aria-pressed',String(on));
+  look.querySelector('span').textContent=on?'Esc 해제':'마우스 시점';
+  if(!on){escTime=performance.now();stop();dirty()}
+ });
+ for(let ev of ['pointerdown','pointermove','pointerup','dblclick'])window.addEventListener(ev,e=>{
+  if(locked()&&enabled())e.stopImmediatePropagation()
+ },true);
+ document.addEventListener('mousemove',e=>{
+  if(!locked()||!enabled())return;
+  yaw+=e.movementX*.00235*fov/74;pitch=lim(pitch-e.movementY*.00235*fov/74,-1.47,1.47);
+  turn=true;clearTimeout(unlockTimer);unlockTimer=setTimeout(()=>{turn=false;dirty()},110);
+  if(!frame)dirty()
+ });
+ const root=document.documentElement,fs=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ full.hidden=!(root.requestFullscreen||root.webkitRequestFullscreen);
+ full.onclick=async()=>{
+  try{
+   if(fs())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+   else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+  }catch(e){flash('브라우저에서 전체 화면을 허용해 주세요.')}
+ };
+ for(let ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{
+  full.setAttribute('aria-pressed',String(!!fs()));dirty()
+ });
+}
+
+const anchors=isLab?[
+ ['중앙 실험대',4.15,4.33,0],['창가 분석대',3.55,7.43,2],['흄후드',1.8,.62,3],['냉동고',7.69,4.35,1],['사무실',-1.87,2.08,5],['물품 창고',-1.93,5.11,6],['보관실',-1.92,7.00,11]
+]:[
+ ['1번방',1.61,13.22,23],['2번방',1.61,16.15,24],['3번방',1.61,19.11,25],['4번방',1.61,23.55,26],['5번방',3.90,28.13,27],
+ ['6번방',6.25,24.08,3],['7번방',6.25,19.27,28],['8번방',6.25,14.18,29],['9번방',6.77,8.12,1],['사무실',2.03,9.18,4],
+ ['창고',2.02,3.52,32],['현관',5.84,2.16,30],['앞 전실',13.17,4.72,43],['2동 내실',13.2,16.6,20],['뒤 전실',12.26,28.17,46],['건조기 2대',15.87,30.13,49],['앞 외부 창고',2.93,-1.50,52],['뒤 외부 창고',4.2,30.46,53]
+];
+function placeName(x,y){
+ if(isLab)return x<.03?(y>6.07?'보관실':y>4.08?'물품 창고':'사무실'):(y>6.59?'창가 분석대':x>6.17?'냉장·냉동고 쪽':x<2.04&&y<2.49?'흄후드 쪽':'중앙 실험실');
+ if(x>9.4&&x<17&&y>3.88&&y<31.13)return '2동 · '+(y<5.38?'앞 전실':y<8.98?'입구':y<25.05?(x<10.71||x>15.69?'측면 통로':'내실'):y<27.37?'뒤쪽 입구':y<29.08?'뒤 전실':'건조기 · 출구');
+ if(x>.88&&x<5.05&&y>-2.95&&y<0)return '1동 · 앞 외부 창고';
+ if(x>-.05&&x<7.85&&y>=29.35&&y<31.32)return '1동 · 뒤 외부 창고';
+ if(x<0||x>7.8||y<0||y>29.35)return '온실 외부';
+ if(y>26.63)return '1동 · 5번방';
+ if(y<6.7&&x<4.2)return '1동 · 창고';
+ if(y>=6.7&&y<11.77&&x<4.17)return '1동 · 사무실';
+ if(y>11.77&&x<3.17)return '1동 · '+(y<14.68?1:y<17.63?2:y<20.55?3:4)+'번방';
+ if(y>11.8&&x>4.65)return '1동 · '+(y>21.72?6:y>16.67?7:8)+'번방';
+ if(y<=11.8&&y>3.94&&x>5.73)return '1동 · 9번방';
+ return y<3.95?'1동 · 현관':'1동 · 중앙 복도';
+}
+if(isLab){
+ stops.forEach(([label],i)=>{let option=document.createElement('option');option.value=''+i;option.textContent=label;$('spots').append(option)});
+ $('spots').onchange=e=>{jump('inside',Number(e.target.value));e.target.blur()};
+}
+const pins=anchors.map(([name,x,y,i])=>{
+ const el=document.createElement('button');el.textContent=name;el.type='button';el.className='roomPin';
+ el.title=name+'에서 걷기';el.onclick=()=>jump('inside',i);$('mapNames').append(el);return el
+});
+function annotate(cam,w,h){
+ spaceFrame.paint(cam,w,h);
+}
+$('showNames').checked=true;$('showNames').onchange=()=>dirty();
+
+
+
+</script>
+<script src="./greenhouse-zones.js"></script><script src="./viewer.js"></script></body></html>
