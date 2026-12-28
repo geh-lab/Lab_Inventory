@@ -53,6 +53,8 @@ let currentUser = null;
 let editingItem = null;
 let editingLocationId = null;
 let tempImageData = null;
+let itemPhoto = { pending: false, uploaded: false };
+let itemReview = null;
 let tempLocationImageData = null;
 let dialogResolver = null;
 let itemsCache = null;
@@ -201,6 +203,7 @@ function init() {
   populateLocationSelect();
   bindEvents();
   spaces.init();
+  inventoryAssistant.init();
   renderAll();
   window.LabInventoryFullAppReady = true;
   updateConnectionUI();
@@ -317,7 +320,7 @@ function bindEvents() {
     const itemCard = event.target.closest("[data-item-ref]");
     if (itemCard) {
       const item = findItemByRef(itemCard.dataset.itemRef);
-      if (item && itemCard.matches(".location-item-row, [data-item-detail]")) openItemModal(item);
+      if (item && (spaces.retired(item.location) || itemCard.matches(".location-item-row, [data-item-detail]"))) openItemModal(item);
       else if (item) {
         setView("map");
         window.scrollTo(0, 0);
@@ -504,6 +507,7 @@ function watchConnection() {
 function watchAuth() {
   fb.onAuthStateChanged(auth, (user) => {
     currentUser = user || null;
+    if (document.getElementById("assistantModal").classList.contains("open")) inventoryAssistant.reset();
     updateAuthUI();
     updateConnectionUI();
     updateFormAccess();
@@ -751,8 +755,19 @@ function normalizeItem(id, sourcePath, raw) {
     img: raw.img || raw.image || null,
     updatedAt: raw.updatedAt || raw.createdAt || ""
   };
+  // A display address may span several Firebase buckets. Never write its
+  // virtual ID back into a location or use it as the item's storage path.
+  const cabinet = labBenches.cabinetFor(item);
+  item.place = cabinet ? cabinetPlace(cabinet.key) : location;
+  item.placeId = item.place.id;
+  item.placeDetail = cabinet ? cabinet.side : item.loc;
+  item.address = [item.place.label, item.placeDetail].filter(Boolean).join(" · ");
   item.searchText = createItemSearchText(item);
   return item;
+}
+
+function cabinetPlace(key) {
+  return { id: "cabinet/" + key, label: labBenches.label(key), key, icon: "flask" };
 }
 
 function searchKey(value) {
@@ -769,8 +784,8 @@ function createItemSearchText(item) {
     area ? houseZones.label(area.key) : labBenches.label(item.loc),
     /유리기구 보관장|창가 유리 수납장/.test(item.loc+" "+item.location.label)?"비커 보관함":"",
     item.usage,
-    item.location.label,
-    hierarchyText(item.location),
+    item.place.label,
+    item.place.key ? "" : hierarchyText(item.location),
     getProject(item.project).label,
     ...item.categories
   ].join(" "));
@@ -1167,7 +1182,7 @@ function countProjectItems(items, projectId) {
 }
 
 function itemMatchesFilters(item) {
-  if (state.locationFilter !== "all" && item.locationId !== state.locationFilter) return false;
+  if (state.locationFilter !== "all" && item.placeId !== state.locationFilter) return false;
   if (state.categoryFilter !== "all" && !item.categories.includes(state.categoryFilter)) return false;
   if (state.projectFilter !== "all") {
     if (state.projectFilter === "field" && !["field", "both"].includes(item.project)) return false;
@@ -1185,9 +1200,9 @@ function getFilteredItems() {
 
 function renderFilters() {
   const items = getItems();
-  const locationCounts = countBy(items, "locationId");
+  const locationCounts = countBy(items, "placeId");
   const categoryCounts = getCategoryCounts(items);
-  const visibleLocations = getAllLocationsFromData().filter((location) => {
+  const visibleLocations = inventoryPlaces(items).filter((location) => {
     const count = locationCounts.get(location.id) || 0;
     return count > 0 || state.locationFilter === location.id || state.selectedMapLocation === location.id;
   });
@@ -1221,7 +1236,7 @@ function filterChip(label, value, current, iconName, count, dataName) {
 function renderFilterSummary() {
   const active = [];
   if (state.search) active.push(`검색 “${els.searchInput.value.trim()}”`);
-  if (state.locationFilter !== "all") active.push(`장소 ${getLocation(state.locationFilter).label}`);
+  if (state.locationFilter !== "all") active.push(`장소 ${inventoryPlaces(getItems()).find(l=>l.id===state.locationFilter)?.label || "선택한 장소"}`);
   if (state.projectFilter !== "all") active.push(`과제 ${getProject(state.projectFilter).label}`);
   if (state.categoryFilter !== "all") active.push(`분류 ${state.categoryFilter}`);
   els.activeFilterText.textContent = active.length ? `적용 중: ${active.join(" · ")}` : "적용된 검색·필터 없음";
@@ -1273,7 +1288,7 @@ function renderDashboard() {
 }
 
 function calculateStats(items) {
-  const activeLocations = new Set(items.map((item) => item.locationId)).size;
+  const activeLocations = new Set(items.map((item) => item.placeId)).size;
   const categories = new Set();
   let quantityTotal = 0;
   let lowStock = 0;
@@ -1293,16 +1308,24 @@ function statCard(label, value, sub, iconName) {
   </article>`;
 }
 
+function inventoryPlaces(items) {
+  const places = new Map(getAllLocationsFromData().map(l => [l.id,l]));
+  for (const item of items) places.set(item.placeId,item.place);
+  return [...places.values()];
+}
+
 function getLocationsWithCounts(items) {
-  const counts = countBy(items, "locationId");
-  return getAllLocationsFromData()
+  const counts = countBy(items, "placeId");
+  return inventoryPlaces(items).filter(l => counts.has(l.id))
     .map((location) => ({ location, count: counts.get(location.id) || 0 }))
     .sort((a, b) => b.count - a.count || a.location.label.localeCompare(b.location.label, "ko"));
 }
 
 function miniZone(location, count, total) {
   const share = total ? 100 * count / total : 0;
-  return `<button class="distribution" type="button" data-map-location="${escapeAttr(location.id)}">
+  const target = location.key ? `data-place-match="lab" data-address="${escapeAttr(location.key)}"` :
+    `${spaces.retired(location) ? "data-location-filter" : "data-map-location"}="${escapeAttr(location.id)}"`;
+  return `<button class="distribution" type="button" ${target}>
     <span class="distribution-name">${icon(location.icon)}${escapeHtml(location.label)}</span>
     <span class="distribution-bar"><i style="width:${share}%"></i></span>
     <strong>${count}개</strong>${icon("next")}
@@ -1348,11 +1371,11 @@ function itemCard(item) {
   const media = item.img
     ? `<img src="${escapeAttr(item.img)}" alt="" loading="lazy" decoding="async" data-image-fallback data-fallback-label="${escapeAttr(firstChar(item.name))}">`
     : icon("box");
-  const location = escapeHtml(item.location.label);
+  const location = escapeHtml(item.place.label);
   return `<button class="inventory-row item-card ${recentItemRef === item.refKey ? "is-recent" : ""}" type="button" data-item-ref="${escapeAttr(item.refKey)}">
     <span class="stock-pic">${media}</span>
     <span class="stock-name"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.categories.join(" · ") || "미분류")}</small></span>
-    <span class="stock-place"><strong>${location}</strong><small>${escapeHtml(item.loc || "세부 위치 미지정")}</small></span>
+    <span class="stock-place"><strong>${location}</strong><small>${escapeHtml(item.placeDetail || (item.place.key ? "실험실" : "세부 위치 미지정"))}</small></span>
     <span class="stock-project">${icon(project.icon)}${escapeHtml(project.label)}</span>
     <strong class="stock-qty">${item.qty.toLocaleString()}개</strong>
     ${icon("next")}
@@ -1367,7 +1390,7 @@ function compactItem(item, selected = false) {
     <span class="compact-thumb" style="${item.img ? "" : `background:${placeholderGradient(item.name)}`}">${thumb}</span>
     <span class="compact-main">
       <strong>${escapeHtml(item.name)}</strong>
-      <span>${escapeHtml(item.location.label)} · ${escapeHtml(item.loc || "세부 위치 미지정")}</span>
+      <span>${escapeHtml(item.address)}</span>
     </span>
     <span class="compact-qty">${item.qty.toLocaleString()}개${selected===true?" · 상세 보기":""}</span>
   </button>`;
@@ -1528,7 +1551,7 @@ function adminLocationItem(item) {
     <span class="location-item-thumb" style="${item.img ? "" : `background:${placeholderGradient(item.name)}`}">${thumb}</span>
     <span class="location-item-main">
       <strong>${escapeHtml(item.name)}</strong>
-      <em>${escapeHtml(item.loc || "세부 위치 미지정")}</em>
+      <em>${escapeHtml(item.place.key ? item.address : item.loc || "세부 위치 미지정")}</em>
     </span>
     <span class="location-item-qty">${item.qty.toLocaleString()}개</span>
   </button>`;
@@ -1863,39 +1886,46 @@ function openItemModal(item = null, preset = {}) {
   }
 
   editingItem = item;
+  itemReview = preset.review || null;
+  itemPhoto = { pending: false, uploaded: false };
   tempImageData = item?.img || null;
+  document.getElementById("itemPhotoNote").hidden = !!item;
+  document.getElementById("itemPhotoUrl").hidden = !item;
+  document.getElementById("itemModalDescription").textContent = itemReview
+    ? "제안된 내용을 확인한 뒤 저장해 주세요. " + itemReview.summary
+    : item ? "현재 위치: " + item.address : "사진을 선택하고 이름과 보관 장소를 확인해 주세요.";
   els.itemImageUrlInput.value = tempImageData && !String(tempImageData).startsWith("data:") ? tempImageData : "";
   els.itemModalTitle.textContent = item ? "물품 상세" : "새 물품 등록";
   els.deleteItemBtn.hidden = !item;
-  document.getElementById("locateItem").hidden = !item;
+  document.getElementById("locateItem").hidden = !item || spaces.retired(item.location);
 
   populateLocationSelect();
   renderProjectOptions(normalizeProject(item?.project));
   renderCategoryChecklist(new Set(item ? item.categories : [CATEGORY_NONE]));
 
-  els.itemNameInput.value = item?.name || "";
-  els.itemLocationSelect.value = item?.locationId || preset.locationId || "greenhouse-storage";
-  if (!els.itemLocationSelect.value) els.itemLocationSelect.value = "etc";
-  els.itemDetailLocationInput.value = item?.loc || preset.detail || "";
-  els.itemQtyInput.value = item?.qty ?? 1;
+  const cabinet = item?.place.key;
+  els.itemNameInput.value = preset.name ?? item?.name ?? "";
+  els.itemLocationSelect.value = preset.locationId ?? (cabinet ? "lab" : item?.locationId) ?? "";
+  els.itemDetailLocationInput.value = preset.detail ?? (cabinet ? item.address : item?.loc) ?? "";
+  els.itemQtyInput.value = preset.qty ?? item?.qty ?? 1;
   els.itemUsageInput.value = item?.usage || "";
   els.customCategoryInput.value = "";
   renderImagePreview(tempImageData);
   updateFormAccess();
-  const initialFocus = canEdit() ? els.itemNameInput : els.itemModal.querySelector("[data-close-modal]");
+  const initialFocus = canEdit() ? (item ? els.itemNameInput : els.imagePickBtn) : els.itemModal.querySelector("[data-close-modal]");
   openModal("itemModal", { initialFocus });
 }
 
 function populateLocationSelect() {
   if (!els.itemLocationSelect) return;
   const previousValue = els.itemLocationSelect.value;
-  const grouped = getAllLocationsFromData().reduce((acc, location) => {
+  const grouped = getAllLocationsFromData().filter(l=>!spaces.retired(l) || editingItem?.locationId===l.id).reduce((acc, location) => {
     const groupLabel = locationMajorValue(location);
     if (!acc.has(groupLabel)) acc.set(groupLabel, []);
     acc.get(groupLabel).push(location);
     return acc;
   }, new Map());
-  els.itemLocationSelect.innerHTML = [...grouped.entries()].map(([group, locations]) => `<optgroup label="${escapeAttr(group)}">
+  els.itemLocationSelect.innerHTML = '<option value="" disabled>보관 장소 선택</option>' + [...grouped.entries()].map(([group, locations]) => `<optgroup label="${escapeAttr(group)}">
     ${locations.map((location) => `<option value="${escapeAttr(location.id)}">${escapeHtml(locationOptionLabel(location))}</option>`).join("")}
   </optgroup>`).join("");
   if (previousValue && [...els.itemLocationSelect.options].some((option) => option.value === previousValue)) {
@@ -2018,7 +2048,7 @@ function addCategoryFromInput() {
 function updateFormAccess() {
   const editable = canEdit();
   els.readOnlyBadge.textContent = editable ? "관리자 편집 가능" : state.adminPreview ? "관리자 미리보기 · 저장 불가" : currentUser ? "읽기 전용 · 관리자 아님" : "읽기 전용 · 로그인 필요";
-  els.saveItemBtn.disabled = !editable;
+  els.saveItemBtn.disabled = !editable || itemPhoto.pending || activeOperations.has("save-item");
   els.deleteItemBtn.disabled = !editable;
   const controls = els.itemModal.querySelectorAll("input, textarea, select, button[data-qty-delta]");
   controls.forEach((control) => {
@@ -2064,15 +2094,32 @@ function renderLocationImagePreview(src) {
 
 async function handleImageSelect(event) {
   const file = event.target.files?.[0];
-  if (!file) return;
+  if (!file || !canEdit()) return;
+  const request = itemPhoto = { pending: true, uploaded: false };
+  els.saveItemBtn.disabled = true;
+  event.target.value = "";
   try {
-    tempImageData = await readImageFile(file, 720, 0.72);
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type) || !file.size || file.size > 15 * 1024 * 1024) {
+      throw new Error("15MB 이하의 JPEG, PNG, WebP, HEIC 사진을 선택해 주세요.");
+    }
+    const image = await readImageFile(file, 720, 0.72);
+    if (request !== itemPhoto || !canEdit()) return;
+    tempImageData = image;
+    request.uploaded = true;
     els.itemImageUrlInput.value = "";
-    renderImagePreview(tempImageData);
+    renderImagePreview(image);
   } catch (error) {
-    showDialog("사진 처리 실패", error.message || "이미지를 읽지 못했습니다.", { alertOnly: true });
+    if (request !== itemPhoto) return;
+    if (!editingItem) {
+      tempImageData = null;
+      renderImagePreview(null);
+    }
+    showDialog("사진 처리 실패", error.message || "다른 사진을 선택해 주세요.", { alertOnly: true });
   } finally {
-    event.target.value = "";
+    if (request === itemPhoto) {
+      request.pending = false;
+      updateFormAccess();
+    }
   }
 }
 
@@ -2092,6 +2139,8 @@ async function handleLocationImageSelect(event) {
 
 function clearItemImage() {
   if (!canEdit()) return;
+  itemPhoto = { pending: false, uploaded: false };
+  updateFormAccess();
   tempImageData = null;
   els.itemImageUrlInput.value = "";
   renderImagePreview(null);
@@ -2105,7 +2154,7 @@ function clearLocationImage() {
 }
 
 function handleItemImageUrlChange() {
-  if (!canEdit()) return;
+  if (!editingItem || !canEdit() || itemPhoto.pending) return;
   const value = normalizedUrlValue(els.itemImageUrlInput.value);
   if (value) {
     tempImageData = value;
@@ -2210,6 +2259,11 @@ function changeQty(delta) {
   window.setTimeout(() => els.itemQtyInput.classList.remove("is-changing"), 140);
 }
 
+function itemUnchanged(item) {
+  const latest = findItemByRef(item.refKey);
+  return !!latest && ["updatedAt","qty","name","locationId","address","loc"].every(field=>latest[field]===item[field]);
+}
+
 async function saveItem() {
   if (activeOperations.has("save-item")) return;
   if (!canEdit()) {
@@ -2217,6 +2271,17 @@ async function saveItem() {
     return;
   }
 
+  if (itemPhoto.pending) return;
+  if (!editingItem && (!itemPhoto.uploaded || !/^data:image\/(?:jpeg|webp|png);base64,/.test(tempImageData))) {
+    showDialog("사진 필요", "사진 업로드/선택으로 물품 사진을 직접 추가해 주세요.", { alertOnly: true });
+    els.imagePickBtn.focus();
+    return;
+  }
+  if (itemReview && (currentUser.uid !== itemReview.uid || !inventoryLoaded || !settingsLoaded ||
+      (editingItem && !itemUnchanged(editingItem)))) {
+    showDialog("다시 확인해 주세요", "계정 또는 재고 정보가 바뀌었습니다. 닫고 최신 정보로 다시 제안해 주세요.", { alertOnly: true });
+    return;
+  }
   const name = els.itemNameInput.value.trim();
   if (!name) {
     showDialog("입력 필요", "물품 이름을 입력해주세요.", { alertOnly: true });
@@ -2228,15 +2293,30 @@ async function saveItem() {
   if (!categories.length) categories = [CATEGORY_NONE];
   categories.forEach((category) => customCategories.add(category));
 
-  const targetLocation = els.itemLocationSelect.value || "etc";
+  let targetLocation = els.itemLocationSelect.value;
+  let detail = els.itemDetailLocationInput.value.trim();
+  if (!targetLocation || !getAllLocationsFromData().some(l=>l.id===targetLocation &&
+    (!spaces.retired(l) || editingItem?.locationId===l.id))) {
+    showDialog("보관 장소 필요", "목록에서 보관 장소를 선택해 주세요.", { alertOnly: true });
+    return;
+  }
+  // Changing only the quantity must not silently migrate a legacy record.
+  if (editingItem?.place.key && targetLocation === "lab" && detail === editingItem.address && name === editingItem.name) {
+    targetLocation = editingItem.locationId;
+    detail = editingItem.loc;
+  }
   const now = new Date().toISOString();
   const itemId = editingItem?.id || String(Date.now());
+  if (editingItem?.sourcePath !== targetLocation && inventoryRaw[targetLocation]?.[itemId]) {
+    showDialog("이동할 수 없습니다", "같은 식별자의 물품이 이미 있습니다. 기존 물품을 확인해 주세요.", {alertOnly:true});
+    return;
+  }
   const wasEditing = Boolean(editingItem);
   const projectInput = els.projectSegmented.querySelector("input[name='projectRelation']:checked");
   const payload = {
     name,
     qty: Math.max(0, Number(els.itemQtyInput.value) || 0),
-    loc: els.itemDetailLocationInput.value.trim(),
+    loc: detail,
     usage: els.itemUsageInput.value.trim(),
     locationId: targetLocation,
     project: normalizeProject(projectInput?.value),
@@ -2334,6 +2414,8 @@ function openModal(id, options = {}) {
 function closeModal(id) {
   const modal = document.getElementById(id);
   if (!modal || !modal.classList.contains("open") || topModal() !== modal) return;
+  if (id === "assistantModal") inventoryAssistant.clear();
+  if (id === "itemModal") itemPhoto = { pending: false, uploaded: false };
   modal.classList.remove("open");
   modal.classList.add("closing");
   modal.setAttribute("aria-hidden", "true");
@@ -2356,6 +2438,7 @@ function closeModal(id) {
     if (id === "itemModal") {
       editingItem = null;
       tempImageData = null;
+      itemReview = null;
     }
     if (id === "locationModal") {
       editingLocationId = null;
@@ -2364,6 +2447,7 @@ function closeModal(id) {
 
     const trigger = modalTriggers.get(modal);
     modalTriggers.delete(modal);
+    if (topModal() !== next) return;
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     else if (next) (modalFocusable(next)[0] || next.querySelector(".modal-card"))?.focus({ preventScroll: true });
   }, closeDelay);

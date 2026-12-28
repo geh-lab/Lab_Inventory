@@ -54,7 +54,7 @@ const spaceFrame = (() => {
     if(isLab && /^안쪽 창고/.test(o.k))return 6;
     if(isLab && /^(실험실 세척대|세척대 앞 용기)/.test(o.k))return 3;
     if(isLab && /^(실험실 철제 건조대|건조대 옆|벽면 수납장|작업 책상|갈색 유리 시약장|노란 보관장)/.test(o.k))return 0;
-    if(isLab && /^(유리문 냉장고|스테인리스 냉장고|냉동고)/.test(o.k))return 1;
+    if(isLab && /^(유리문 냉장고|스테인리스 냉장고|냉동고|유리 시약장)/.test(o.k))return 1;
     const byName = rooms.find(r=>o.k.startsWith(r.name)&&r.zone!==0);
     return byName?.stop ?? roomAt(...position(o));
   }

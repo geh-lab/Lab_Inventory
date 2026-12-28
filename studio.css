@@ -104,12 +104,6 @@ button:focus-visible, summary:focus-visible,input:focus-visible{outline:3px soli
 .gesture {position:absolute;left:25px;bottom:41px;color:var(--muted);display:flex;align-items:center;gap:6px;font-weight:500;font-size:12px;pointer-events:none}
 [data-mode=inside] .gesture {text-shadow:0 1px 5px #0f1715;color:white}
 .gesture svg {width:16px}
-.grow-view {display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;padding:80px 15px 20px}
-.grow-view img {max-height:65%;object-fit:contain;border-radius:14px}
-.grow-view svg {width:44px;height:44px;color:var(--accent)}
-.grow-view h2 {margin:16px 0 5px}
-.grow-view p {margin:0;color:var(--muted);font-size:14px}
-.no-model :is(.gesture,.magnify,.mode-switch,.stage-tools) {display:none}
 #mapView :is(.return,.crumb) {font-size:13px;color:var(--muted);height:30px}
 #mapView .return {margin-bottom:12px}
 #mapView .crumb {color:var(--accent)}
@@ -229,6 +223,60 @@ body:not(.editor-mode) #mapView .editable-only {display:none}
 .location-kind-badge,.admin-pill {border-radius:6px}
 .modal-card {border-radius:18px;box-shadow:var(--shadow-md)}
 .modal-body {scrollbar-width:thin}
+.mast #assistantOpen {
+  height:38px;gap:6px;padding:0 12px;border-radius:10px;background:var(--accent-soft);
+  color:var(--accent);font-size:13px;font-weight:700;
+}
+#assistantOpen small {font:inherit}
+.mast #assistantOpen:hover {box-shadow:inset 0 0 0 1px var(--accent)}
+.photo-note,#assistantMode,#assistantNotice,.assistant-note {
+  color:var(--text-secondary);font-size:12px;line-height:1.5;margin:4px 0 0;
+}
+#itemModalDescription {white-space:pre-line;overflow-wrap:anywhere}
+.assistant-card {
+  width:min(548px,100%);height:min(630px,90dvh);display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+}
+.assistant-card .modal-head {padding:18px 22px}
+.assistant-card h2 {font-size:18px}
+.assistant-card .link-btn {color:var(--accent);font-size:13px}
+#assistantThread {
+  display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow:auto;
+  overscroll-behavior:contain;padding:22px;background:var(--bg);scrollbar-width:thin;
+}
+#assistantThread>* {flex:none;max-width:100%;overflow-wrap:anywhere}
+.assistant-title {margin:14px 0 0;font-size:20px;font-weight:700;letter-spacing:-.04em}
+.assistant-reply,.assistant-mine {margin:0;line-height:1.65;font-size:14px;white-space:pre-line}
+.assistant-mine {background:var(--solid);color:#fff;align-self:flex-end;max-width:90%;padding:9px 15px;border-radius:15px 15px 4px 15px}
+.assistant-choices {display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
+.assistant-choices .btn {min-height:38px;padding:7px 12px;white-space:normal;text-align:left;line-height:1.45}
+.assistant-item {
+  display:grid;width:100%;gap:4px;line-height:1.5;font-size:15px;background:var(--surface);
+  border:1px solid var(--border);border-radius:14px;padding:15px;
+}
+.assistant-item>span {font-size:14px;color:var(--accent);margin-bottom:7px}
+.assistant-choices:has(>button:disabled) {display:none}
+#assistantForm {padding:15px 20px;border-top:1px solid var(--border)}
+.assistant-compose {
+  display:flex;gap:6px;align-items:center;border:1px solid var(--border-strong);
+  background:var(--surface-soft);border-radius:13px;padding:5px 5px 5px 14px;
+}
+.assistant-compose:focus-within {border-color:var(--accent)}
+#assistantText {flex:1;min-width:0;font-size:16px;outline:none;padding:6px 0;color:var(--text);background:none;border:none;box-shadow:none}
+#assistantSend {width:40px;min-height:40px;padding:0;flex:none}
+#assistantSend svg {transform:rotate(-90deg);stroke:currentColor;fill:none}
+#assistantNotice {margin-top:9px;text-align:center}
+@media(max-width:1250px){
+  #assistantOpen small {display:none}
+  .mast #assistantOpen {padding:0 9px;gap:4px}
+  .lookup {min-width:0}
+}
+@media(max-width:640px){
+  .mast #assistantOpen {padding:0;width:36px;flex:none}
+  #assistantOpen svg {display:none}
+  .assistant-card .modal-head,#assistantThread,#assistantForm {padding:14px}
+  .assistant-card {height:90dvh;border-radius:18px 18px 0 0}
+}
 @media(max-width:1150px){
   .gesture,.sections button span,.lookup kbd {display:none}
   .mast {gap:24px}

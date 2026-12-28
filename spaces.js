@@ -3,22 +3,26 @@ const spaces = (() => {
   const byId = id => document.getElementById(id);
   const lab = "laboratory", house = "greenhouse";
   const sites = {[lab]:"농업생명과학대학",[house]:"온실"};
-  const layouts = {[lab]:[[1,"실험실·창고"],[2,"재배실"]],[house]:[[1,"1동"],[2,"2동"],[0,"외부"]]};
+  const layouts = {[lab]:[[1,"실험실·창고"]],[house]:[[1,"1동"],[2,"2동"],[0,"외부"]]};
   const short = s => String(s||"").normalize("NFKC").toLowerCase().replace(/[\s·°_.-]/g,"");
   const cold = s => /^4(?:c|도씨)냉장고/.test(short(s));
   const fridge = "유리문 냉장고";
   const faceFor = (key,side) => site===lab ? labBenches.faceFor(key,side) : houseZones.byKey.get(key)?.front;
   const inLayout = r => r && (r.zone===zone || site===house&&zone===1&&[52,53].includes(r.stop));
-  const isGrow = l => /재배실|끝방|제\s*2\s*실험실/.test([l.label,l.middle,l.minor].join(" "));
+  const isGrow = l => /재배실|끝방|제\s*2\s*실험실/.test([l.major,l.label,l.middle,l.minor].join(" "));
   const siteFor = l => /온실/.test([l.major,l.label,l.group].join(" ")) || l.id.startsWith("greenhouse") ? house : lab;
   const home = () => site===lab?0:zone===2?20:zone===0?8:0;
-  const grow = () => site===lab && zone===2;
-  const isHere = l => siteFor(l)===site && (site!==lab || isGrow(l)===grow()) &&
-    (site===house || /농업생명과학대학|실험실|사무실|재배실|공동기기실/.test(l.major+" "+l.label) || ["instrument","second-floor"].includes(l.id));
+  const retired = l => siteFor(l)===lab && isGrow(l);
+  const isHere = l => siteFor(l)===site && !retired(l) &&
+    (site===house || /농업생명과학대학|실험실|사무실|공동기기실/.test(l.major+" "+l.label) || ["instrument","second-floor"].includes(l.id));
   let site=lab,zone=1,tab="rooms",selection=null,frame,api,model,queued,expanded=false;
   let view={mode:"orbit"}, shown=30;
   const room = stop => model?.places.find(r=>r.stop===stop);
-  const stock = () => getItems().filter(i=>houseZones.explicit(i)?site===house:isHere(i.location));
+  const stock = () => getItems().filter(i=>{
+    if(retired(i.location))return false;
+    if(houseZones.explicit(i))return site===house;
+    return isHere(i.location) || (site===lab && labBenches.cabinetFor(i));
+  });
   const aliasKey = () => site===lab?"labInventoryLab3DAliases":"labInventoryGreenhouse3DAliases";
   function aliases(){
     try {return JSON.parse(localStorage.getItem(aliasKey()))||{}}catch{return {}}
@@ -39,13 +43,14 @@ const spaces = (() => {
     if(key==="창가 유리 수납장")names.push("비커보관함","유리기구보관함","비커보관장");
     return i=>{
       const detail=short(i.loc),label=short(i.location.label);
+      const cabinet=site===lab&&labBenches.cabinetFor(i);
+      if(cabinet)return cabinet.key===key;
       if(faceFor(key)||site===house&&houseZones.byKey.has(key)){
         const match=(site===lab?labBenches:houseZones).match(i);
         if(match)return match.key===key && (!side||match.side===side) && (!part || match.part===part);
         if(part||side)return false;
       }
       if(site===house)return names.some(n=>label===n||detail===n);
-      if(key==="흄후드" && [detail,label].includes("시료보관함(후드)"))return true;
       if(cold(label)||cold(detail))return key===fridge;
       return names.some(n=>label===n||detail===n||detail.startsWith(n+"(")||detail.startsWith(n+"칸"));
     };
@@ -67,11 +72,13 @@ const spaces = (() => {
       if(stop===8)return /외부|야외/.test(label+detail);
       return label.includes(n)||detail.includes(n);
     }
+    const cabinet=labBenches.cabinetFor(i);
+    if(cabinet)return cabinet.stop===stop;
     switch(stop){
       case 0:return /실험대|외부건조대|실험실철제건조대|책상아래보관함|벽면수납장|작업책상|갈색유리시약장|시약장\(염산제외\)/.test(label+detail);
       case 1:return /냉장|냉동|디프리저|유리시약장|시약장\(염산등\)/.test(label+detail);
       case 2:return /창가|분석대|유리기구보관|비커보관/.test(label+detail);
-      case 3:return /흄후드|세척대|보관함\(후드\)/.test(label+detail);
+      case 3:return /흄후드|세척대/.test(label+detail);
       case 4:return /출입구|입구/.test(label+detail);
       case 5:return l.id==="office" || /사무실/.test(label+detail);
       case 6:case 7:return l.id==="lab-storage" || /물품창고|실험실창고|안쪽(창고|보관실)/.test(label+detail);
@@ -79,7 +86,7 @@ const spaces = (() => {
     }
   }
   function filtered() {
-    if(selection?.id)return getItems().filter(i=>i.locationId===selection.id);
+    if(selection?.id)return getItems().filter(i=>(i.placeId||i.locationId)===selection.id);
     if(!selection)return stock();
     return stock().filter(selection.key?storageMatcher(selection.key,selection.side,selection.part):i=>inRoom(i,selection.stop));
   }
@@ -88,7 +95,7 @@ const spaces = (() => {
     if(face&&(!face.dir||next.side||!next.itemRef))next={...next,side:face.side};
     selection=next;shown=30;
     const r=room(next.stop);
-    if(r && !grow()&&!inLayout(r))zone=r.zone;
+    if(r && !inLayout(r))zone=r.zone;
     if(next.id)state.selectedMapLocation=next.id;
     if(api){
       const name=title();
@@ -121,40 +128,39 @@ const spaces = (() => {
     }
   }
   function load(nextSite,nextZone=1){
-    const replace = site!==nextSite||!frame||grow()||(nextSite===lab&&nextZone===2);
+    const replace = site!==nextSite||!frame;
     site=nextSite;zone=nextZone;selection=null;queued=null;tab="rooms";shown=30;
     if(!replace && api)api.overview(zone,view.mode==="plan"?"plan":"orbit");
     if(replace){
       if(frame)frame.removeEventListener("walk-change",receive);
       api=model=frame=null;view={mode:"orbit"};
       byId("scene").replaceChildren();
-      if(!grow()){
-        frame=document.createElement("iframe");
-        frame.title=sites[site]+" 3D 공간 탐색";
-        frame.addEventListener("walk-change",receive);
-        frame.src="./assets/walk/"+site+".html";
-        byId("scene").append(frame);
-        frame.addEventListener("load",event=>{
-          if(event.currentTarget===frame&&!frame.contentWindow.walkViewer){
-            model={flat:true,places:[],photos:[],equipment:[]};
-            refresh();
-          }
-        });
-      }
+      frame=document.createElement("iframe");
+      frame.title=sites[site]+" 3D 공간 탐색";
+      frame.addEventListener("walk-change",receive);
+      frame.src="./assets/walk/"+site+".html?v=20261228";
+      byId("scene").append(frame);
+      frame.addEventListener("load",event=>{
+        if(event.currentTarget===frame&&!frame.contentWindow.walkViewer){
+          model={flat:true,places:[],photos:[],equipment:[]};
+          refresh();
+        }
+      });
     }
     refresh(true);
   }
   function openLocation(l,detail="",itemRef){
-    const item={loc:detail,location:l};
+    if(retired(l))return;
+    const item={name:itemRef?findItemByRef(itemRef)?.name:"",loc:detail,location:l};
     const next=houseZones.explicit(item)?house:siteFor(l);
-    const nextZone=next===lab&&isGrow(l)||next===house&&/2동/.test(l.label)?2:1;
+    const nextZone=next===house&&/2동/.test(l.label)?2:1;
     if(site!==next || zone!==nextZone)load(next,nextZone);
-    if(!model && !grow()){queued=[l,detail,itemRef];return}
-    const bench=!grow()&&(site===lab?labBenches:houseZones).match(item);
+    if(!model){queued=[l,detail,itemRef];return}
+    const bench=(site===lab?labBenches:houseZones).match(item);
     const gear=bench||model?.equipment.find(o=>storageMatcher(o.key)(item));
     const place=model?.places.find(r=>short(r.name)===short(l.label)) ||
       model?.places.find(r=>detail && inRoom({location:{id:"",label:""},loc:detail},r.stop)) ||
-      model?.places.find(r=>inRoom({location:l,loc:detail},r.stop));
+      model?.places.find(r=>inRoom(item,r.stop));
     const stop=gear?.stop??place?.stop;
     if(gear){
       pick({...gear,itemRef});
@@ -169,7 +175,6 @@ const spaces = (() => {
     const s=els.spaceMap;
     s.dataset.site=site;
     s.dataset.mode=view.mode;
-    s.classList.toggle("no-model",grow());
     s.querySelectorAll("[data-site]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.site===site));
     for(const b of s.querySelectorAll("[data-cam]")){
       const a=b.dataset.cam;
@@ -181,7 +186,7 @@ const spaces = (() => {
     byId("mapSpaceTabs").hidden=isWalk||view.mode==="bench";
     byId("gestureText").textContent=view.mode==="bench"?"선반이나 작업대를 선택하세요":isWalk?"드래그로 둘러보기 · 방향키로 이동":view.mode==="plan"?"드래그로 이동 · 휠로 확대":"드래그로 회전 · 휠로 확대";
     const link=byId("targetLink");
-    link.hidden=(!selection && !model?.flat) || grow();
+    link.hidden=!selection && !model?.flat;
     link.innerHTML=model?.flat?"모델을 열 수 없습니다 · 다시 시도":selection?
       icon("location")+"<span>"+escapeHtml(title())+"</span>"+(inventoryLoaded?"<b>"+filtered().length+"</b>":"")+icon("next"):"";
   }
@@ -240,10 +245,12 @@ const spaces = (() => {
       const note=count?`가구·장비 ${count}개`:"구역 둘러보기";
       return row(`data-room="${r.stop}"`,r.name,note,model.photos[r.stop],"location");
     }).join("");
+    const records=stock(), byLocation=countBy(records,"placeId");
     const available=getAllLocationsFromData().filter(isHere);
-    const byLocation=countBy(stock(),"locationId");
-    const shortcuts=available.filter(l=>byLocation.has(l.id)||l.image).map(l=>
-      row(`data-room-id="${escapeAttr(l.id)}"`,l.label,`물품 ${byLocation.get(l.id)||0}개`,l.image,l.icon)).join("");
+    const cabinets=new Map(records.filter(i=>i.place?.key).map(i=>[i.placeId,i.place]));
+    const shortcuts=[...available,...cabinets.values()].filter(l=>byLocation.has(l.id)||l.image).map(l=>
+      row(l.key?`data-gear="${escapeAttr(l.key)}"`:`data-room-id="${escapeAttr(l.id)}"`,l.label,
+        `물품 ${byLocation.get(l.id)||0}개`,l.image,l.icon)).join("");
     return placesList+(shortcuts?`<h3 class="subhead">등록된 보관 장소</h3>${shortcuts}`:"");
   }
   function benchControls(){
@@ -283,9 +290,9 @@ const spaces = (() => {
     const name=title();
     const list=model?.equipment.filter(o=>o.stop===stop)||[];
     const img=id?getLocation(id).image:null;
-    const bucket=records[0]?.locationId;
-    const fullLocation=bucket && records.every(i=>i.locationId===bucket) &&
-      getItems().filter(i=>i.locationId===bucket).length===records.length;
+    const bucket=records[0]?.placeId;
+    const fullLocation=bucket && records.every(i=>i.placeId===bucket) &&
+      getItems().filter(i=>i.placeId===bucket).length===records.length;
     const gear=list.filter(o=>!faceFor(o.key)?.dir&&!o.area).map(o=>`<button type="button" data-gear="${escapeAttr(o.key)}">${escapeHtml(display(o.key))}</button>`);
     const chosen=selection.itemRef&&findItemByRef(selection.itemRef);
     const header=`<button type="button" class="return" data-back>${icon("prev")} ${escapeHtml(layoutName())}</button>
@@ -296,7 +303,7 @@ const spaces = (() => {
       ${stop!=null&&model&&!model.flat?`<div class="go-actions">
         ${faceFor(key)?`<button data-cam="bench">${icon("plan")} 정면 맞추기</button>`:
           `<button data-cam="inside">${icon("inside")} ${view.mode==="inside"?"시점 맞추기":"여기서 걷기"}</button>`}
-      </div>`:grow()?"":`<p class="unmapped">3D 세부 위치가 지정되지 않았습니다.</p>`}`;
+      </div>`:`<p class="unmapped">3D 세부 위치가 지정되지 않았습니다.</p>`}`;
     const body=`${img?`<img class="location-photo" src="${escapeAttr(img)}" alt="${escapeAttr(name)}">`:""}
       ${chosen?`<div class="selected-stock">${compactItem(chosen,true)}</div>`:""}
       ${site===lab&&stop===0&&(!key||faceFor(key))?benchControls():""}
@@ -310,26 +317,20 @@ const spaces = (() => {
       ${!records.length&&inventoryLoaded?`<button class="more-stock" data-page="stock">${sites[site]} 물품 보기</button>`:""}`;
     return [header,body];
   }
-  function growView(){
-    const photo=getAllLocationsFromData().find(l=>isHere(l)&&l.image)?.image;
-    byId("scene").innerHTML=`<div class="grow-view">${photo?`<img src="${escapeAttr(photo)}" alt="재배실 현장">`:icon("sprout")}
-      <h2>재배실</h2><p>아직 등록된 3D 도면이 없습니다.</p></div>`;
-  }
   function refresh(reset=false) {
     const panel=els.mapDetailPanel,heading=byId("spaceHeading");
     if(!reset&&heading.querySelector("#renameGear:not([hidden])"))return;
     const records=filtered(), places=model?.places.filter(inLayout)||[];
     const equipment=model?.equipment.filter(o=>inLayout(room(o.stop)))||[];
     let head,body;
-    if(grow())growView();
     if(selection) [head,body]=details(records);
     else {
       const buttons=layouts[site].map(([n,t])=>`<button data-zone="${n}" aria-pressed="${zone===n}">${t}</button>`).join("");
       const tabs=[["rooms","구역",places.length],["gear","가구·장비",equipment.length],["stock",site===house?"온실 물품":"물품",inventoryLoaded?records.length:null]];
       const sectionNav=tabs.map(([id,t,n])=>`<button data-page="${id}" aria-pressed="${tab===id}">${t} ${n!=null&&model?`<small>${n}</small>`:""}</button>`).join("");
-      head=`<h2>${sites[site]}</h2><div class="layouts" role="group" aria-label="세부 공간">${buttons}</div>
-        ${grow()?`<h3 class="subhead">재배실 물품</h3>`:`<div class="directory-tabs" role="group" aria-label="탐색 목록">${sectionNav}</div>`}`;
-      if(tab==="stock"||grow())body=inventoryRows(records);
+      const layoutsNav=layouts[site].length>1?`<div class="layouts" role="group" aria-label="세부 공간">${buttons}</div>`:"";
+      head=`<h2>${sites[site]}</h2>${layoutsNav}<div class="directory-tabs" role="group" aria-label="탐색 목록">${sectionNav}</div>`;
+      if(tab==="stock")body=inventoryRows(records);
       else if(tab==="gear")body=equipment.map(o=>row(`data-gear="${escapeAttr(o.key)}"`,display(o.key),room(o.stop).name)).join("")||'<p class="quiet">표시할 장비가 없습니다.</p>';
       else body=zones(places,equipment);
     }
@@ -382,7 +383,8 @@ const spaces = (() => {
     }
   }
   function init(){
-    byId("benchLocations").replaceChildren(...[labBenches,houseZones].flatMap(source=>
+    byId("benchLocations").replaceChildren(...labBenches.cabinetKeys.map(key=>new Option(labBenches.label(key))),
+      ...[labBenches,houseZones].flatMap(source=>
       source.places.map(p=>new Option(labBenches.address({...p,key:source.label(p.key)})))));
     byId("mapView").addEventListener("click",handleClick);
     document.addEventListener("keydown",e=>{
@@ -422,5 +424,5 @@ const spaces = (() => {
     if(expanded)expand(false);
     api?.command("stop");
   }
-  return {init,refresh,openLocation,pause,searchPlaces};
+  return {init,refresh,openLocation,pause,searchPlaces,retired};
 })();
