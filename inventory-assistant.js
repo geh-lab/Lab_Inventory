@@ -40,16 +40,8 @@ const inventoryAssistant=(()=>{
       }
     };
     for(const l of available)add(l.id,"",[l.major+l.label]);
-    for(const key of new Set(labBenches.searchable)){
-      const label=labBenches.label(key);
-      add("lab",label,[key,label.replace(/^(갈색 )?유리 /,"")]);
-    }
-    for(const source of [labBenches,houseZones]){
-      for(const place of source.places){
-        const id=source===labBenches?"lab":place.stop===32?"greenhouse-storage":"greenhouse";
-        const detail=labBenches.address({...place,key:source.label(place.key)});
-        add(id,detail,[labBenches.address(place)]);
-      }
+    for(const {id,address,title,raw} of spaces.targets()){
+      add(id,address,[raw,title,title.replace(/^(실험실|온실) · /,""),address.replace(/^(갈색 )?유리 /,"")]);
     }
     const exact=choices.filter(c=>c.exact);
     return Array.from(new Map((exact.length?exact:choices).map(c=>[c.locationId+"/"+c.detail,c])).values());
@@ -337,7 +329,7 @@ const inventoryAssistant=(()=>{
       answer(prompt,text);
     }else{
       let model=null;
-      if(currentUser){
+      if(currentUser && !currentUser.isAnonymous){
         const user=currentUser;
         const task=request=new AbortController();
         const timer=setTimeout(()=>task.abort(),22000);
@@ -371,8 +363,9 @@ const inventoryAssistant=(()=>{
   }
   function reset(){
     clear();
-    mode.textContent=currentUser?"로그인됨 · "+(canEdit()?"편집 가능":"읽기 전용"):"기본 검색 · 읽기 전용";
-    byId("assistantNotice").textContent=currentUser?"AI 연결 시 입력한 질문만 보냅니다. 사진은 보내지 않습니다.":"로그인 없이도 물품 위치와 수량을 확인할 수 있습니다.";
+    const member=currentUser && !currentUser.isAnonymous;
+    mode.textContent=member?"로그인됨 · "+(canEdit()?"편집 가능":"읽기 전용"):"게스트 · 기본 검색";
+    byId("assistantNotice").textContent=member?"AI 연결 시 입력한 질문만 보냅니다. 사진은 보내지 않습니다.":"게스트는 AI 연결 없이 물품 위치와 수량을 검색할 수 있습니다.";
     say("어떤 물품을 찾으세요?","title");
     say("이름을 입력하면 보관 위치와 수량을 찾아드려요.");
     const group=choices();

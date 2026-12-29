@@ -23,28 +23,62 @@ const spaces = (() => {
     if(houseZones.explicit(i))return site===house;
     return isHere(i.location) || (site===lab && labBenches.cabinetFor(i));
   });
-  const aliasKey = () => site===lab?"labInventoryLab3DAliases":"labInventoryGreenhouse3DAliases";
-  function aliases(){
-    try {return JSON.parse(localStorage.getItem(aliasKey()))||{}}catch{return {}}
+  const encoded=s=>encodeURIComponent(s).replaceAll(".","%2E");
+  const shared=()=>typeof settingsRaw==="undefined"?{}:settingsRaw;
+  let draft=null, reopen=null;
+  const catalogs=new Map();
+  const records=(scope=site)=>Object.entries(shared().layouts?.[scope]||{})
+    .filter(([id,r])=>typeof r?.key==="string"&&id===encoded(r.key)).map(([,r])=>r);
+  const archived=(key,scope=site)=>!!key&&!!shared().layouts?.[scope]?.[encoded(scope===lab?labBenches.parent(key):key)]?.archived;
+  const copies=rows=>JSON.stringify(rows.filter(r=>r.source).map(r=>[r.key,r.source,r.name]).sort());
+  function syncSettings(){
+    for(const r of records(lab))labBenches.registerCopy(r);
+    for(const r of records(house))houseZones.registerCopy(r);
+    if(!frame)return;
+    const rows=records();
+    if(JSON.stringify(rows)===JSON.stringify(frame.atlasLayout))return;
+    draft=null;
+    if(copies(rows)!==copies(frame.atlasLayout)){
+      const prev=selection, pending=queued;
+      frame.removeEventListener("walk-change",receive);
+      frame=null;
+      load(site,zone);
+      queued=pending;reopen=prev;
+    }else{
+      frame.atlasLayout=rows;
+      if(api&&!model.flat){
+        model.equipment=api.layout(rows);
+        catalogs.set(site,model.equipment);
+        if(archived(selection?.key))back();
+        else if(selection?.key)api.reframe();
+      }
+    }
   }
-  function display(key){
-    const alias=aliases()[key];
-    if(alias && !(key==="스테인리스 냉장고"&&cold(alias)))return alias;
-    return site===lab?labBenches.label(key):houseZones.label(key);
+  function alias(key,scope=site){
+    const value=shared().aliases?.[scope]?.[encoded(key)];
+    return typeof value==="string"?value.trim().slice(0,48):"";
+  }
+  function display(key,scope=site){
+    return alias(key,scope)||(scope===lab?labBenches:houseZones).label(key);
+  }
+  function addressTitle(p,scope=site){
+    return [display(p.key,scope),p.side,p.part].filter(Boolean).join(" · ");
   }
   function title(){
-    if(selection.key)return labBenches.address({...selection,key:display(selection.key)});
+    if(selection.key)return addressTitle(selection);
     if(selection.id)return getLocation(selection.id).label;
     return room(selection.stop)?.name || layoutName();
   }
   const layoutName = () => layouts[site].find(([n])=>n===zone)[1];
   function storageMatcher(key,side,part) {
-    const names=[key,display(key),site===lab?labBenches.label(key):""].map(short).filter(Boolean);
+    const names=[key,display(key),(site===lab?labBenches:houseZones).label(key)].map(short).filter(Boolean);
     if(key==="창가 유리 수납장")names.push("비커보관함","유리기구보관함","비커보관장");
     return i=>{
       const detail=short(i.loc),label=short(i.location.label);
       const cabinet=site===lab&&labBenches.cabinetFor(i);
       if(cabinet)return cabinet.key===key;
+      const spot=site===lab&&labBenches.match(i);
+      if(spot)return spot.key===key&&(!side||spot.side===side)&&(!part||spot.part===part);
       if(faceFor(key)||site===house&&houseZones.byKey.has(key)){
         const match=(site===lab?labBenches:houseZones).match(i);
         if(match)return match.key===key && (!side||match.side===side) && (!part || match.part===part);
@@ -60,6 +94,8 @@ const spaces = (() => {
     if(site===house){
       const n=short(room(stop)?.name);
       if(!n)return false;
+      const numbered=houseZones.numbered(i.loc)||houseZones.numbered(l.label);
+      if(numbered||houseZones.numbered(stop))return numbered?.stop===stop;
       const area=houseZones.match(i);
       if(area)return stop===area.stop;
       if(stop===0)return /복도/.test(label+detail);
@@ -72,7 +108,7 @@ const spaces = (() => {
       if(stop===8)return /외부|야외/.test(label+detail);
       return label.includes(n)||detail.includes(n);
     }
-    const cabinet=labBenches.cabinetFor(i);
+    const cabinet=labBenches.cabinetFor(i)||labBenches.match(i);
     if(cabinet)return cabinet.stop===stop;
     switch(stop){
       case 0:return /실험대|외부건조대|실험실철제건조대|책상아래보관함|벽면수납장|작업책상|갈색유리시약장|시약장\(염산제외\)/.test(label+detail);
@@ -91,6 +127,12 @@ const spaces = (() => {
     return stock().filter(selection.key?storageMatcher(selection.key,selection.side,selection.part):i=>inRoom(i,selection.stop));
   }
   function pick(next,action="visit"){
+    if(draft)cancelDraft();
+    if(archived(next.key)){
+      if(next.itemRef)openItemModal(findItemByRef(next.itemRef));
+      else showToast("보관함에 있는 배치입니다.","warning");
+      return;
+    }
     const face=faceFor(next.key,next.side);
     if(face&&(!face.dir||next.side||!next.itemRef))next={...next,side:face.side};
     selection=next;shown=30;
@@ -100,7 +142,7 @@ const spaces = (() => {
     if(api){
       const name=title();
       const roomPlan=site===house&&houseZones.rooms[next.stop]&&!next.key&&!next.itemRef&&zone===1;
-      const mode=face&&(!face.dir||next.side)?"bench":roomPlan?"plan":next.key||next.itemRef||site===lab&&next.stop===3?"inside":view.mode==="bench"?"orbit":view.mode;
+      const mode=face&&(!face.dir||next.side)?"bench":roomPlan?"plan":next.key||next.itemRef||site===lab&&next.stop===3||site===house&&houseZones.numbered(next.stop)?"inside":view.mode==="bench"?"orbit":view.mode;
       if(action==="visit"&&r)api.visit(mode,next.stop,next.key,name,next.side,next.part);
       else api.select(next.key,name,next.stop);
     }
@@ -112,15 +154,17 @@ const spaces = (() => {
     if(d.init){
       api=frame.contentWindow.walkViewer;
       model=d;
+      catalogs.set(site,model.equipment);
       if(zone!==1 && !d.flat)api.overview(zone);
+      const prev=reopen;reopen=null;
       if(queued){const target=queued;queued=null;openLocation(...target)}
+      else if(prev&&!archived(prev.key)&&!d.flat)pick(prev);
       else refresh();
     } else if(d.mode){
       view=d;
       controls();
     } else if(d.escape){
-      if(expanded)expand(false);
-      else if(["inside","bench"].includes(view.mode))camera("orbit");
+      escapeMap();
     } else if(d.key){
       pick({key:d.key,stop:d.stop,side:d.side,part:d.part});
     } else if(d.room!=null){
@@ -128,6 +172,7 @@ const spaces = (() => {
     }
   }
   function load(nextSite,nextZone=1){
+    cancelDraft();reopen=null;
     const replace = site!==nextSite||!frame;
     site=nextSite;zone=nextZone;selection=null;queued=null;tab="rooms";shown=30;
     if(!replace && api)api.overview(zone,view.mode==="plan"?"plan":"orbit");
@@ -138,7 +183,8 @@ const spaces = (() => {
       frame=document.createElement("iframe");
       frame.title=sites[site]+" 3D 공간 탐색";
       frame.addEventListener("walk-change",receive);
-      frame.src="./assets/walk/"+site+".html?v=20261228";
+      frame.atlasLayout=records();
+      frame.src="./assets/walk/"+site+".html?v=20261229-zones";
       byId("scene").append(frame);
       frame.addEventListener("load",event=>{
         if(event.currentTarget===frame&&!frame.contentWindow.walkViewer){
@@ -156,6 +202,8 @@ const spaces = (() => {
     const nextZone=next===house&&/2동/.test(l.label)?2:1;
     if(site!==next || zone!==nextZone)load(next,nextZone);
     if(!model){queued=[l,detail,itemRef];return}
+    const numbered=site===house&&(houseZones.numbered(detail)||houseZones.numbered(l.label));
+    if(numbered){pick({stop:numbered.stop,itemRef});return}
     const bench=(site===lab?labBenches:houseZones).match(item);
     const gear=bench||model?.equipment.find(o=>storageMatcher(o.key)(item));
     const place=model?.places.find(r=>short(r.name)===short(l.label)) ||
@@ -184,14 +232,23 @@ const spaces = (() => {
     }
     const isWalk=view.mode==="inside";
     byId("mapSpaceTabs").hidden=isWalk||view.mode==="bench";
-    byId("gestureText").textContent=view.mode==="bench"?"선반이나 작업대를 선택하세요":isWalk?"드래그로 둘러보기 · 방향키로 이동":view.mode==="plan"?"드래그로 이동 · 휠로 확대":"드래그로 회전 · 휠로 확대";
+    byId("gestureText").textContent=view.mode==="bench"?"구역이나 서랍을 선택하세요":isWalk?"드래그로 둘러보기 · 방향키로 이동":view.mode==="plan"?"드래그로 이동 · 휠로 확대":"드래그로 회전 · 휠로 확대";
     const link=byId("targetLink");
     link.hidden=!selection && !model?.flat;
     link.innerHTML=model?.flat?"모델을 열 수 없습니다 · 다시 시도":selection?
       icon("location")+"<span>"+escapeHtml(title())+"</span>"+(inventoryLoaded?"<b>"+filtered().length+"</b>":"")+icon("next"):"";
   }
+  function escapeMap(){
+    if(!["map","admin"].includes(state.view)||topModal())return;
+    if(draft){cancelDraft();refresh(true);return}
+    if(byId("spaceHeading").querySelector("#renameGear:not([hidden])"))refresh(true);
+    else if(view.mode==="bench"&&selection?.key)camera("inside");
+    else if(expanded)expand(false);
+    else if(view.mode==="inside")camera("orbit");
+  }
   function camera(action){
     if(!api||model.flat)return;
+    if(!["plus","minus","options"].includes(action))cancelDraft();
     const key=selection?.key,stop=selection?.stop??home();
     if(action==="reset"){back();return}
     if(action==="bench"){pick(selection);return}
@@ -203,6 +260,7 @@ const spaces = (() => {
     }else api.command(action);
   }
   function back(){
+    cancelDraft();
     selection=null;shown=30;
     api?.overview(zone,view.mode==="plan"?"plan":"orbit");
     refresh(true);
@@ -219,6 +277,7 @@ const spaces = (() => {
     document.body.classList.toggle("stage-wide",on);
   }
   function changeTab(value){
+    cancelDraft();
     tab=value;selection=null;shown=30;
     if(view.mode==="bench")api?.overview(zone);
     else api?.select("","",null);
@@ -246,7 +305,7 @@ const spaces = (() => {
       return row(`data-room="${r.stop}"`,r.name,note,model.photos[r.stop],"location");
     }).join("");
     const records=stock(), byLocation=countBy(records,"placeId");
-    const available=getAllLocationsFromData().filter(isHere);
+    const available=getAllLocationsFromData().filter(l=>isHere(l)&&!(site===house&&houseZones.numbered(l.label)));
     const cabinets=new Map(records.filter(i=>i.place?.key).map(i=>[i.placeId,i.place]));
     const shortcuts=[...available,...cabinets.values()].filter(l=>byLocation.has(l.id)||l.image).map(l=>
       row(l.key?`data-gear="${escapeAttr(l.key)}"`:`data-room-id="${escapeAttr(l.id)}"`,l.label,
@@ -255,28 +314,38 @@ const spaces = (() => {
   }
   function benchControls(){
     const {key,side,part}=selection;
-    const cabinet=faceFor(key);
+    const cabinet=faceFor(key,side);
     if(cabinet?.cols){
-      const boxes=cabinet.parts.map(p=>`<button data-part="${p}" aria-label="${p}" aria-pressed="${part===p}">${cabinet.cols===6?p.split(" ")[1]:p}</button>`);
+      const boxes=cabinet.parts.map(p=>partButton(p));
       return `<div class="bench-address">
-        <h3 class="subhead">${cabinet.cols===6?"보관 칸 · 위에서부터 상단, 중단, 하단":"책상 아래 구역"}</h3>
+        <h3 class="subhead">${cabinet.cols===6?"보관 구역 · 왼쪽 열부터 위에서 아래로":"책상 아래 구역"}</h3>
         <div class="cabinet-parts cols-${cabinet.cols}" role="group" aria-label="보관 칸">${boxes.join("")}</div></div>`;
     }
-    const faces=labBenches.faces.map((f,i)=>`<button data-gear="${f.key}" data-side="${f.side}" aria-pressed="${key===f.key&&side===f.side}"><small>0${i+1}</small> ${f.side}</button>`);
-    const cells=labBenches.parts.map(p=>`<button data-part="${p}" aria-pressed="${part===p}">${p}</button>`);
+    const source=shared().layouts?.[site]?.[encoded(key)]?.source;
+    const faces=labBenches.faces.map((f,i)=>{
+      const dest=source===f.key?key:f.key;
+      return `<button data-gear="${escapeAttr(dest)}" data-side="${f.side}" ${archived(dest)?"disabled":""} aria-pressed="${key===dest&&side===f.side}"><small>0${i+1}</small> ${f.side}</button>`;
+    });
+    const cells=labBenches.parts.map(p=>partButton(p));
+    const drawers=cabinet?.drawers?.map(d=>partButton(d.name,`grid-column:${d.col+1};grid-row:${d.row+1}/span ${d.span}`))||[];
     return `<div class="bench-address">
       <div class="bench-faces" role="group" aria-label="실험대 정면">
-        <strong>왼쪽 실험대</strong><strong>오른쪽 실험대</strong>
+        ${["왼쪽 실험대","오른쪽 실험대"].map(k=>`<strong>${escapeHtml(display(source===k?key:k))}</strong>`).join("")}
         ${faces[0]}${faces[2]}${faces[1]}${faces[3]}
       </div>
       ${side?`<div class="bench-parts" role="group" aria-label="보관 칸">
-        ${cells.join("")}</div>`:""}</div>`;
+        ${cells.join("")}</div>`:""}
+      ${drawers.length?`<h3 class="subhead">서랍</h3><div class="cabinet-parts cols-6 drawers">${drawers.join("")}</div>`:""}</div>`;
+  }
+  function partButton(part,style=""){
+    const name=escapeHtml(part);
+    return `<button data-part="${escapeAttr(part)}" style="${style}" aria-pressed="${selection.part===part}">${name}</button>`;
   }
   function houseControls(list){
     const {key,part}=selection, front=faceFor(key);
     if(front){
       const drawers=front.parts.length===15;
-      const buttons=front.parts.map(p=>`<button data-part="${p}" aria-label="${p}" aria-pressed="${p===part}">${p}</button>`);
+      const buttons=front.parts.map(p=>partButton(p));
       return `<div class="bench-address"><h3 class="subhead">${drawers?"서랍 · 위에서부터 1~5단":"보관 위치"}</h3>
         <div class="cabinet-parts ${drawers?"cols-3":"shelves"}">${buttons.join("")}</div></div>`;
     }
@@ -295,9 +364,10 @@ const spaces = (() => {
       getItems().filter(i=>i.placeId===bucket).length===records.length;
     const gear=list.filter(o=>!faceFor(o.key)?.dir&&!o.area).map(o=>`<button type="button" data-gear="${escapeAttr(o.key)}">${escapeHtml(display(o.key))}</button>`);
     const chosen=selection.itemRef&&findItemByRef(selection.itemRef);
+    const editable=key&&canEdit()&&settingsLoaded&&api?.offsets&&!model.flat;
     const header=`<button type="button" class="return" data-back>${icon("prev")} ${escapeHtml(layoutName())}</button>
-      <div class="place-title"><h2>${escapeHtml(name)}</h2>${key?`<button class="tool" data-edit-name title="명칭 변경" aria-label="명칭 변경">${icon("edit")}</button>`:""}</div>
-      ${key?`<form id="renameGear" hidden><label>이 브라우저에서 사용할 이름<input name="alias" value="${escapeAttr(display(key))}" maxlength="48" required></label>
+      <div class="place-title"><h2>${escapeHtml(name)}</h2>${key&&canEdit()?`<button class="tool" data-edit-name title="명칭 변경" aria-label="명칭 변경">${icon("edit")}</button>`:""}</div>
+      ${key&&canEdit()?`<form id="renameGear" hidden><label>가구·장비 명칭 · 모두에게 표시<input name="alias" value="${escapeAttr(display(key))}" maxlength="48" placeholder="비우면 기본 명칭으로 복원"></label>
       <div><button type="button" data-cancel-name>취소</button><button>저장</button></div></form>`:""}
       ${key&&room(stop)&&name!==room(stop).name?`<button class="crumb" data-room="${stop}">${icon("location")} ${room(stop).name}</button>`:""}
       ${stop!=null&&model&&!model.flat?`<div class="go-actions">
@@ -305,6 +375,7 @@ const spaces = (() => {
           `<button data-cam="inside">${icon("inside")} ${view.mode==="inside"?"시점 맞추기":"여기서 걷기"}</button>`}
       </div>`:`<p class="unmapped">3D 세부 위치가 지정되지 않았습니다.</p>`}`;
     const body=`${img?`<img class="location-photo" src="${escapeAttr(img)}" alt="${escapeAttr(name)}">`:""}
+      ${editable?layoutControls():""}
       ${chosen?`<div class="selected-stock">${compactItem(chosen,true)}</div>`:""}
       ${site===lab&&stop===0&&(!key||faceFor(key))?benchControls():""}
       ${site===house?houseControls(list):""}
@@ -312,7 +383,7 @@ const spaces = (() => {
         <summary>가구·장비 ${gear.length}</summary><div>${gear.join("")}</div></details>`:""}
       <div class="stock-heading"><h3 class="subhead">보관 물품 ${inventoryLoaded?records.length:""}</h3>
       ${fullLocation?`<button data-location-filter="${escapeAttr(bucket)}">목록에서 보기 ${icon("next")}</button>`:""}</div>
-      ${key||id?`<button class="editable-only more-stock" data-place-add>${icon("plus")} 여기에 물품 등록</button>`:""}
+      ${key||id||site===house&&houseZones.numbered(stop)?`<button class="editable-only more-stock" data-place-add>${icon("plus")} 여기에 물품 등록</button>`:""}
       ${chosen&&records.length===1&&records[0].refKey===chosen.refKey?"":inventoryRows(chosen?records.filter(i=>i.refKey!==chosen.refKey):records)}
       ${!records.length&&inventoryLoaded?`<button class="more-stock" data-page="stock">${sites[site]} 물품 보기</button>`:""}`;
     return [header,body];
@@ -348,13 +419,15 @@ const spaces = (() => {
        (d.room!=null || d.gear || d.roomId || d.zone!=null || d.side || d.cam==="inside" || d.back!=null)){
       window.scrollTo(0,0);
     }
+    if(d.layout){editLayout(d.layout,b);return}
     if(d.placeAdd!=null){
       const {id,key,stop}=selection;
       const location=getAllLocationsFromData().filter(isHere).find(l=>id?l.id===id:
         (key===fridge && cold(l.label)) || short(l.label)===short(key));
       const fallback=site===house?(stop===32?"greenhouse-storage":"greenhouse"):
         stop===5?"office":stop===6||stop===7?"lab-storage":"lab";
-      openItemModal(null,{locationId:location?.id||fallback,detail:key?labBenches.address({...selection,key:(site===lab?labBenches:houseZones).label(key)}):""});
+      const roomName=site===house?houseZones.numbered(stop)?.name:"";
+      openItemModal(null,{locationId:location?.id||fallback,detail:key?labBenches.address({...selection,key:(site===lab?labBenches:houseZones).label(key)}):roomName||""});
     }
     else if(d.site)load(d.site);
     else if(d.zone!=null)load(site,Number(d.zone));
@@ -364,13 +437,13 @@ const spaces = (() => {
     else if(d.room!=null)pick({stop:Number(d.room)});
     else if(d.gear){
       const gear=model.equipment.find(o=>o.key===d.gear);
-      pick({...gear,side:d.side});
+      if(gear)pick({...gear,side:d.side});
     }
     else if(d.part)pick({key:selection.key,side:selection.side,stop:selection.stop,part:selection.part===d.part?"":d.part});
     else if(d.cam)camera(d.cam);
     else if(d.expand!=null)expand(!expanded);
     else if(d.more!=null){shown+=30;refresh()}
-    else if(d.editName!=null){
+    else if(d.editName!=null && canEdit()){
       const form=byId("renameGear");
       form.hidden=false;form.elements.alias.select();
     }else if(d.cancelName!=null)refresh(true);
@@ -388,21 +461,22 @@ const spaces = (() => {
       source.places.map(p=>new Option(labBenches.address({...p,key:source.label(p.key)})))));
     byId("mapView").addEventListener("click",handleClick);
     document.addEventListener("keydown",e=>{
-      if(e.key!=="Escape"||topModal())return;
-      if(expanded)expand(false);
-      else if(e.target.closest("#renameGear"))refresh(true);
+      if(e.key==="Escape"&&!e.defaultPrevented&&!e.repeat&&!e.isComposing)escapeMap();
     });
-    byId("spaceHeading").addEventListener("submit",e=>{
+    byId("spaceHeading").addEventListener("submit",async e=>{
       e.preventDefault();
+      if(!canEdit()||!settingsLoaded||!selection?.key)return;
       const name=e.target.elements.alias.value.trim();
-      if(!name){showToast("명칭을 입력해 주세요.","warning");return}
-      const data=aliases();
-      data[selection.key]=name;
-      try{localStorage.setItem(aliasKey(),JSON.stringify(data))}
-      catch{showToast("이 브라우저에 저장하지 못했습니다.","warning");return}
-      api.select(selection.key,title(),selection.stop);
-      refresh(true);
-      showToast("이 브라우저에 명칭을 저장했습니다.","success");
+      const key=selection.key,scope=site;
+      const original=(scope===lab?labBenches:houseZones).label(key);
+      try{
+        await dbSet("settings/aliases/"+site+"/"+encoded(key),name&&name!==original?name:null);
+        if(site===scope&&selection?.key===key){
+          api.select(key,title(),selection.stop);
+          refresh(true);
+        }
+        showToast("명칭을 저장했습니다.","success");
+      }catch{showToast("명칭을 저장하지 못했습니다.","warning")}
     });
     load(site);
   }
@@ -410,19 +484,148 @@ const spaces = (() => {
     const q=short(query);
     if(!q)return "";
     const matches=[];
+    for(const {name} of houseZones.numberedRooms)if(short(name).includes(q))matches.push(["greenhouse",name,name]);
     for(const k of new Set(labBenches.searchable)) {
-      const name=labBenches.label(k);
+      if(archived(k,lab))continue;
+      const name=display(k,lab);
       if(short([k,name,labBenches.keywords(k)].join(" ")).includes(q))matches.push(["lab",k,name]);
     }
     for(const {key,stop} of houseZones.zones) {
-      const name=houseZones.label(key);
+      if(archived(key,house))continue;
+      const name=display(key,house);
       if(short([key,name].join(" ")).includes(q))matches.push([stop===32?"greenhouse-storage":"greenhouse",key,name]);
     }
     return matches.slice(0,5).map(([id,k,name])=>`<button type="button" data-place-match="${id}" data-address="${escapeAttr(k)}">${icon("location")}${id==="lab"?"실험실":"온실"} · ${escapeHtml(name)}${icon("next")}</button>`).join("");
   }
   function pause(){
+    cancelDraft();
     if(expanded)expand(false);
     api?.command("stop");
   }
-  return {init,refresh,openLocation,pause,searchPlaces,retired};
+  function targets(){
+    const options=new Map();
+    for(const {name} of houseZones.numberedRooms)options.set("greenhouse/"+name,{id:"greenhouse",address:name,title:"온실 · "+name});
+    for(const source of [labBenches,houseZones]){
+      const isLab=source===labBenches;
+      const scope=isLab?lab:house;
+      const entries=[...source.places,...(source.searchable||[]).map(key=>({key})),
+        ...(catalogs.get(scope)||[]),...records(scope).filter(r=>r.source)];
+      for(const p of entries){
+        if(archived(p.key,scope))continue;
+        if(!p.part&&options.has((isLab?"lab":"greenhouse-storage")+"/"+source.label(p.key)))continue;
+        const id=isLab?"lab":p.stop===32?"greenhouse-storage":"greenhouse";
+        const address=labBenches.address({...p,key:source.label(p.key)});
+        const raw=[p.key,p.side,p.part].filter(Boolean).join(" · ");
+        options.set(id+"/"+address,{id,address,raw,title:(isLab?"실험실":"온실")+" · "+addressTitle(p,scope)});
+      }
+    }
+    return [...options.values()];
+  }
+  function layoutControls(){
+    const button=(value,text)=>`<button type="button" class="btn small" data-layout="${value}">${text}</button>`;
+    if(!draft)return `<div class="layout-actions">${button("move","배치 이동")}${button("copy","복사 추가")}${button("archive","배치 삭제")}</div>`;
+    return `<div class="layout-editor"><label>한 번에 이동할 거리
+      <select id="layoutStep"><option value=".05">5 cm</option><option value=".2" selected>20 cm</option><option value=".5">50 cm</option></select></label>
+      <div class="layout-actions">${button("left","← 왼쪽")}${button("up","↑ 위")}${button("down","↓ 아래")}${button("right","→ 오른쪽")}</div>
+      <div class="layout-actions">${button("cancel","취소")}${button("save","배치 저장")}</div></div>`;
+  }
+  function cancelDraft(){
+    if(!draft)return;
+    draft=null;
+    api?.layout(records());
+  }
+  async function writeLayout(scope,rows,button,message){
+    if(!canEdit()||!settingsLoaded||activeOperations.has("layout")||!rows.length)return;
+    const done=beginOperation("layout",button,"저장 중");
+    try{
+      await dbUpdate(Object.fromEntries(rows.map(r=>{
+        const id=encoded(r.key),old=shared().layouts?.[scope]?.[id];
+        const record=old?.source?{name:old.name||display(r.key,scope),stop:old.stop??0,...r}:r;
+        return ["settings/layouts/"+scope+"/"+id,record];
+      })));
+      showToast(message,"success");
+    }catch{
+      showToast("배치를 저장하지 못했습니다. 연결과 권한을 확인하세요.","warning");
+    }finally{done()}
+  }
+  async function editLayout(action,button){
+    if(!canEdit()||!settingsLoaded||!inventoryLoaded||!selection?.key||!api||activeOperations.has("layout"))return;
+    const scope=site,key=selection.key,rows=api.offsets(key),row=rows[0];
+    if(!row)return;
+    if(action==="move"){
+      camera("plan");
+      draft={key,rows};
+      refresh(true);
+      return;
+    }
+    if(action==="cancel"){cancelDraft();refresh(true);return}
+    if(draft?.key===key){
+      if(action==="save"){
+        const changed=draft.rows;
+        draft=null;
+        await writeLayout(scope,changed,button,"배치를 저장했습니다.");
+        if(site===scope&&api&&!draft){api.layout(records());refresh(true)}
+        return;
+      }
+      const direction={left:[-1,0],right:[1,0],up:[0,1],down:[0,-1]}[action];
+      if(direction){
+        const step=Number(byId("layoutStep").value);
+        draft.rows=api.preview(key,direction[0]*step,direction[1]*step);
+      }
+      return;
+    }
+    if(action==="archive"){
+      const keys=rows.flatMap(r=>[r.key,scope===lab&&labBenches.sink(r.key)]).filter(Boolean);
+      const content=stock().filter(i=>keys.some(k=>storageMatcher(k)(i)));
+      if(content.length){
+        showToast("등록된 물품 "+content.length+"건을 먼저 이동하거나 보관해 주세요.","warning");return;
+      }
+      if(!await showDialog("배치 삭제",display(row.key)+" 배치를 보관함으로 옮길까요? 관리에서 복원할 수 있습니다."))return;
+      if(scope!==site||selection?.key!==key)return;
+      const group=newRecordKey();
+      await writeLayout(scope,rows.map(r=>({...r,archived:true,group})) ,button,"배치를 보관함으로 옮겼습니다.");
+    }else if(action==="copy"){
+      const source=row.source||row.key;
+      if(!await showDialog("배치 복사 추가",display(row.key)+" 모형을 하나 더 추가할까요? 등록된 물품은 복사되지 않습니다."))return;
+      if(scope!==site||selection?.key!==key)return;
+      const copy=source+" 복사본 "+newRecordKey().slice(0,8);
+      const name=display(source)+" 복사본 "+(1+records().filter(r=>r.source===source).length);
+      const dest={...row,key:copy,source,name,stop:selection.stop};
+      camera("plan");
+      const preview=api.preview(key,.5,0)[0];
+      if(preview){dest.x=preview.x;dest.y=preview.y}
+      api.layout(records());
+      selection={key:copy,stop:selection.stop};
+      await writeLayout(scope,[dest],button,"배치를 추가했습니다. 배치 이동으로 위치를 맞춰 주세요.");
+      if(site===scope&&selection?.key===copy&&!records().some(r=>r.key===copy))back();
+    }
+  }
+  function management(){
+    const keys=["왼쪽 실험대","오른쪽 실험대","벽면 수납장","흄후드","노란 보관장","냉동고 1","냉동고 2"];
+    const buttons=(entries,id,scope)=>entries.filter(k=>!archived(k,scope)).map(k=>
+      `<button type="button" class="btn small" data-place-match="${id}" data-address="${escapeAttr(k)}">${escapeHtml(display(k,scope))}</button>`).join("");
+    return `<h3>구역·명칭 관리</h3><p>가구·장비를 선택하면 이름과 배치를 변경할 수 있습니다.</p>
+      <div class="atlas-links">${buttons(keys,"lab",lab)}</div>
+      <div class="atlas-links">${buttons(houseZones.numberedRooms.map(r=>r.name),"greenhouse",house)}</div>
+      <div class="atlas-links">${buttons(houseZones.zones.map(z=>z.key),"greenhouse",house)}</div>`;
+  }
+  function archivedLayouts(){
+    const rows=[],seen=new Set();
+    for(const scope of [lab,house])for(const r of records(scope)){
+      if(!r.archived||r.group&&seen.has(r.group))continue;
+      if(r.group)seen.add(r.group);
+      rows.push(archiveRow(display(r.key,scope),sites[scope]+" · 배치","restore-layout",scope+"/"+encoded(r.key)));
+    }
+    return rows;
+  }
+  async function restoreLayout(value,button){
+    if(!canEdit()||!settingsLoaded)return;
+    const [scope,id]=value.split("/");
+    if(![lab,house].includes(scope))return;
+    const list=records(scope),r=list.find(v=>encoded(v.key)===id);
+    if(!r?.archived)return;
+    const group=list.filter(v=>v===r||v.archived&&r.group&&v.group===r.group);
+    await writeLayout(scope,group.map(({group,archived,...v})=>v),button,"배치를 복원했습니다.");
+  }
+  return {init,refresh,openLocation,pause,searchPlaces,retired,targets,management,archivedLayouts,addressTitle,syncSettings,restoreLayout};
 })();

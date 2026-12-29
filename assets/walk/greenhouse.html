@@ -1,5 +1,13 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
+<style>html:not(.atlas-embedded) body{display:none!important}</style>
+<script>
+if (window.frameElement?.matches("#atlasApp:not([hidden]) #scene > iframe")) {
+  document.documentElement.classList.add("atlas-embedded");
+} else {
+  location.replace("../../");
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GEH · 온실 1·2동 3D 걷기</title>
 <style>
@@ -117,7 +125,7 @@ body:fullscreen.inside:has(#walkAim[hidden]) header{display:grid}
 #view [hidden]{display:none!important}
 @media(max-width:720px){#stamp{max-width:calc(100% - 20px);padding:4px}#spots{max-width:196px;font-size:12px}}
 @media(max-height:450px) and (pointer:coarse){#walkHUD{bottom:12px;left:116px;right:auto}.inside #tools{display:none}}
-</style><link rel="stylesheet" href="./viewer.css"></head><body>
+</style><link rel="stylesheet" href="./viewer.css?v=20261229-zones"></head><body>
 <header>
 <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2l14 7v14l-14 7-14-7ZM2 9l14 7 14-7M16 16v14M9 5.5l14 7V20l-7 3.5-7-3.5v-7.5l14-7"/></svg><div><strong>온실 1·2동</strong><small>GEH　/　3D 공간 탐색</small></div></div>
 <nav class="modes" aria-label="시점">
@@ -614,7 +622,7 @@ function remember(){
  try{localStorage.setItem(saveKey,pack());autoSave=true}catch(e){autoSave=false}
 }
 function initLayout(){
- indexItems();prepareDoors();let initial=seed.layout;
+ atlasLayout.prepare();indexItems();prepareDoors();let initial=seed.layout;
 
  apply(JSON.stringify(initial));updateUI()
 }
@@ -1101,7 +1109,7 @@ function installWalk(){
    chooser.blur();stop();
    refreshWalls();
    if(ghost){ghost=false;pass.setAttribute('aria-pressed','false')}
-   arrival=stops[lookAtStop[selectedGoal]??-1]?.[4];
+   arrival=stops[houseZones.numberedRooms.find(r=>r.goal===selectedGoal)?.stop??lookAtStop[selectedGoal]??-1]?.[4];
    if(Math.hypot(focus[0]-goal[0],focus[1]-goal[1])<.035){flash('이미 도착했습니다.');return}
    route=planWalk(overlap,focus,goal);
    if(!route.length){flash('길이 막혔습니다. 통로 안쪽으로 이동하거나 배치를 확인해 주세요.');return}
@@ -1303,4 +1311,4 @@ $('showNames').checked=true;$('showNames').onchange=()=>dirty();
 
 
 </script>
-<script src="./greenhouse-zones.js"></script><script src="./viewer.js"></script></body></html>
+<script src="./greenhouse-zones.js?v=20261229-zones"></script><script src="./layout.js?v=20261229-zones"></script><script src="./viewer.js?v=20261229-zones"></script></body></html>

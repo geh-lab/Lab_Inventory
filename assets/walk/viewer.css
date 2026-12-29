@@ -22,6 +22,20 @@ canvas {filter:drop-shadow(0px 16px 12px #313e3929) drop-shadow(1px 3px 2px #243
 #mapNames .bench-cell:hover,#mapNames .bench-cell:focus-visible {background:#7fffd42b;box-shadow:inset 0 0 0 3px #00ae86}
 #mapNames .bench-cell[aria-pressed=true] {border-color:#006448;box-shadow:inset 0 0 0 3px #25e2af;background:#10a77c26}
 body:has(.bench-cell:not([hidden])) canvas {cursor:default}
+#mapNames .bench-cell {min-width:0;overflow:hidden}
+#mapNames .bench-cell span {
+  white-space:nowrap;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;
+  position:absolute;top:2px;left:2px;padding:1px 5px;border-radius:4px;
+  background:#103e35e8;color:#fff;font-size:clamp(10px,1.3vw,13px);line-height:1.2;font-weight:700;
+  font-variant-numeric:tabular-nums;pointer-events:none
+}
+#mapNames .bench-cell[aria-pressed=true] span {background:#006548}
+#mapNames .bench-cell.shelf-tag span {
+  left:50%;top:9%;transform:translateX(-50%);padding:.32em .78em;
+  border:1px solid #ffffff96;border-radius:7px;box-shadow:0 2px 5px #15272224;
+  font-size:clamp(12px,1.15vw,18px)
+}
+@media(max-width:520px){#mapNames .bench-cell span{top:0;left:0;padding:0 3px}}
 .roomPin {
   display:inline-flex;align-items:center;justify-content:center;
   transform:translate(-50%,calc(-100% - 12px));

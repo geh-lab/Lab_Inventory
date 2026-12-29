@@ -28,6 +28,35 @@ button:disabled{opacity:.52;cursor:default}
 button:active:not(:disabled) {transform:scale(.98)}
 button:focus-visible, summary:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .workspace,main,section,article,aside,header {min-width:0}
+#atlasApp[hidden],#entry[hidden],.guest-mode .sections [data-view=admin] {display:none!important}
+#entry {
+  min-height:100vh;min-height:100dvh;padding:24px 16px;display:grid;place-items:center;
+  background:radial-gradient(circle,var(--dot) 1px,transparent 1.3px) center / 22px 22px,var(--stage);
+}
+.entry-panel {
+  width:min(100%,408px);padding:clamp(28px,7vw,42px) clamp(20px,7vw,36px) 32px;
+  background:var(--surface);border:1px solid var(--border);border-radius:24px;
+  box-shadow:0 16px 54px -24px #0b372b38,var(--shadow-sm);
+  text-align:center;word-break:keep-all;overflow-wrap:anywhere;
+}
+.entry-mark {width:56px;height:56px;display:grid;place-items:center;margin:0 auto 18px;border-radius:17px;background:#0a674e;color:#fff}
+.entry-mark svg {width:38px;height:38px;stroke:currentColor;fill:none;stroke-linejoin:round;stroke-width:1.55}
+#entryTitle {font-size:29px;line-height:1.25;letter-spacing:-.05em;font-weight:780;color:var(--text);margin:0}
+.entry-affiliation {margin:7px 0 0;color:var(--nav);font-size:14px;line-height:1.5}
+.entry-options {display:grid;gap:10px;margin-top:32px}
+.entry-options button {
+  display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;
+  border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text);font-size:15px;font-weight:650;transition:background-color .15s;
+}
+.entry-options svg {display:block;width:19px;height:19px;stroke-linecap:round}
+#entryGoogle {background:var(--solid);border-color:transparent;color:#fff}
+#entryGoogle:hover:enabled {background:#095e47}
+#entryGuest:hover:enabled {background:var(--surface-soft)}
+#guestHelp,#entryStatus {margin:16px 0 0;color:var(--nav);font-size:13px;line-height:1.55}
+#entryStatus:not(:empty) {color:var(--text-secondary);background:var(--surface-soft);border-radius:10px;padding:12px}
+#entryStatus:empty {margin:0}
+#entryRetry {padding:10px 12px;margin-top:6px;background:none;border:none;color:var(--accent);font-size:14px;font-weight:650}
 #mainContent {outline:none}
 .workspace svg, .modal-overlay svg {width:18px;height:18px;flex:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .workspace svg:not([fill]) {fill:none;stroke:currentColor}
@@ -51,7 +80,25 @@ button:focus-visible, summary:focus-visible,input:focus-visible{outline:3px soli
 .login svg {width:15px;height:15px}
 .tool {height:38px;width:38px;border-radius:9px}
 .mast .login:hover,.mast .tool:hover,#mapView button.tool:hover {background:var(--surface-soft)}
-.admin-preview .sections [data-view="admin"]::before {content:"";height:7px;width:7px;background:var(--warning);border-radius:50%}
+#adminMapBar {display:none}
+.admin-mode.view-admin #adminMapBar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:52px;padding:7px clamp(12px,2vw,36px);background:var(--surface);border-bottom:1px solid var(--border)}
+#adminMapBar strong {font-size:16px;margin-right:auto;letter-spacing:-.035em}
+#adminMapBar button {background:var(--surface-soft);border:1px solid var(--border);color:var(--text-secondary);font-weight:620;font-size:13px;border-radius:9px;padding:8px 14px}
+#adminMapBar button:hover {background:var(--accent-soft);color:var(--accent)}
+.view-admin #mapView.active {border-bottom:1px solid var(--border)}
+@media(min-width:761px){
+  .view-admin #mapView.active {height:clamp(490px,calc(82dvh - var(--header) - 52px),840px)}
+}
+@media(max-width:760px){
+  #adminMapBar strong {font-size:14px}
+  #adminMapBar button {font-size:12px;padding:7px 8px}
+  .view-admin #mapDetailPanel {max-height:52svh;overflow:auto}
+}
+@media(max-width:380px){
+  #adminMapBar strong {width:100%}
+  #adminMapBar button {flex:1}
+}
+.atlas-manage,#adminView {scroll-margin-top:12px}
 #mapView.active {padding:0;display:grid;grid-template-columns:clamp(302px,23vw,376px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:calc(100vh - var(--header));height:calc(100dvh - var(--header));min-height:440px}
 .directory {display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--surface);border-right:1px solid var(--border);min-height:0;z-index:1}
 #spaceHeading {padding:26px 22px 0;border-bottom:1px solid var(--border);max-height:48dvh;overflow:auto}
@@ -139,7 +186,9 @@ button:focus-visible, summary:focus-visible,input:focus-visible{outline:3px soli
 .bench-faces strong {padding:6px 0;text-align:center;font-size:13px}
 .bench-parts {margin-top:14px}
 .bench-parts button:last-child {grid-column:1/-1}
-.cabinet-parts.cols-6 {grid-template-columns:repeat(6,1fr)}
+#mapView .cabinet-parts.cols-6 {grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#mapView .cabinet-parts.cols-6 button {font-size:11px;min-width:0;overflow-wrap:anywhere;padding-inline:2px}
+.cabinet-parts.drawers {grid-auto-rows:38px}
 .cabinet-parts.cols-3 {grid-template-columns:repeat(3,1fr)}
 .cabinet-parts.shelves {grid-template-columns:1fr}
 #mapView .bench-address button {gap:5px;padding:6px 3px;min-height:37px;white-space:normal;word-break:keep-all;border-radius:8px;
@@ -387,6 +436,25 @@ body:not(.editor-mode) #mapView .editable-only {display:none}
   .mode-switch span {display:none}
   #mapView .float button:not(.tool) {padding:0 8px}
 }
+#copySource {grid-column:1/-1}
+#copySource select,#zoneTarget {width:100%;min-width:0;text-overflow:ellipsis}
+.atlas-manage {padding:18px;margin-bottom:16px}
+.atlas-manage summary {cursor:pointer;font-weight:700}
+.atlas-manage :is(p,small),.layout-editor label {color:var(--muted);font-size:13px}
+.atlas-links,.layout-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
+.atlas-links button {white-space:normal;overflow-wrap:anywhere}
+.archive-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.archive-row:first-child {margin-top:12px}
+.archive-row div {min-width:0;overflow-wrap:anywhere}
+.archive-row small {display:block;margin-top:5px}
+.archive-row button {flex:none}
+.layout-editor {padding:12px 9px 2px;border-radius:10px;background:var(--surface-soft)}
+.layout-editor label {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.layout-editor select {width:auto;min-height:35px;padding:5px 10px}
+#mapView .layout-actions button {flex:1;min-height:38px;font-size:13px;padding:6px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text)}
+#mapView .layout-actions button:hover {color:var(--accent);border-color:var(--accent)}
+#mapView .layout-actions [data-layout="save"] {background:var(--solid);color:white}
+#mapView .layout-actions [data-layout="archive"] {color:var(--danger)}
 @media(prefers-reduced-motion:reduce){
   * {transition:none!important}
 }

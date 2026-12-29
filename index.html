@@ -5,11 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="충남대학교 시설환경원예학 연구실의 공간 기반 물품 관리 시스템" />
   <meta name="theme-color" content="#0d1715" />
-  <title>공간 맵 · GEH Lab Atlas</title>
+  <title>로그인 · GEH Lab Atlas</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./studio.css?v=20261228" />
+  <link rel="stylesheet" href="./studio.css?v=20261229-zones" />
 </head>
 <body class="view-map theme-light">
+  <main id="entry" aria-labelledby="entryTitle">
+    <section class="entry-panel">
+      <span class="entry-mark" data-icon="brand" aria-hidden="true"></span>
+      <h1 id="entryTitle">GEH Lab Atlas</h1>
+      <p class="entry-affiliation">충남대학교 시설환경원예학 연구실</p>
+      <div class="entry-options">
+        <button type="button" id="entryGoogle" disabled><span data-icon="google" aria-hidden="true"></span>Google 로그인</button>
+        <button type="button" id="entryGuest" disabled aria-describedby="guestHelp"><span data-icon="user" aria-hidden="true"></span>게스트 로그인</button>
+      </div>
+      <p id="guestHelp">Google 계정은 관리자, 게스트는 조회 전용입니다.</p>
+      <p id="entryStatus" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다…</p>
+      <button type="button" id="entryRetry" hidden>다시 연결</button>
+      <noscript>로그인하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+    </section>
+  </main>
+  <div id="atlasApp" hidden>
   <a class="skip-link" href="#mainContent">본문으로 바로가기</a>
   <div class="workspace">
     <header class="mast">
@@ -34,7 +50,7 @@
           <span>AI<small> 도우미</small></span>
         </button>
         <button class="tool" id="themeToggle" type="button" aria-label="다크 모드로 전환"><span data-icon="moon"></span></button>
-        <button class="login" id="authBtn" type="button"><span data-icon="google"></span><span id="authBtnText">Google 로그인</span></button>
+        <button class="login" id="authBtn" type="button"><span data-icon="logout" aria-hidden="true"></span><span id="authBtnText">로그아웃</span></button>
       </div>
     </header>
     <main id="mainContent" tabindex="-1">
@@ -102,6 +118,12 @@
         <div class="item-grid" id="itemGrid"></div>
       </section>
 
+      <nav id="adminMapBar" aria-label="관리자 바로가기">
+        <strong>3D 배치 관리</strong>
+        <button type="button" data-panel="atlasManage">구역·명칭</button>
+        <button type="button" data-panel="archivePanel">보관함</button>
+        <button type="button" data-panel="adminView">공간 관리</button>
+      </nav>
       <section class="view-section active" id="mapView" data-view-section="map">
         <aside class="directory" aria-label="공간 탐색">
           <div id="spaceHeading"></div>
@@ -149,8 +171,8 @@
       <section class="view-section" id="adminView" data-view-section="admin">
         <div class="content-head">
           <div>
-            <h2>관리자</h2>
-            <p>관리자 계정만 물품과 공간을 등록·수정·삭제할 수 있습니다. 일반 사용자는 읽기 전용입니다.</p>
+            <h2>공간 관리</h2>
+            <button id="adminMapTop" class="link-btn" type="button">↑ 3D 배치 관리로 돌아가기</button>
           </div>
           <button class="btn primary editable-only" type="button" data-open-location-modal>
             <span data-icon="plus"></span>
@@ -161,8 +183,12 @@
         <div class="account-bar">
           <span class="auth-avatar" id="authAvatar">G</span>
           <div><strong id="authMiniTitle">로그인 필요</strong><span id="authMiniSub">Google 계정으로 편집</span></div>
-          <button class="btn ghost" id="adminPreviewToggle" type="button" aria-pressed="false"><span data-icon="shield"></span><span id="adminPreviewToggleText">관리자 미리보기</span></button>
         </div>
+        <section class="panel atlas-manage" id="atlasManage" aria-label="구역과 배치 관리"></section>
+        <details class="panel atlas-manage" id="archivePanel">
+          <summary id="archiveCount">보관함</summary>
+          <div id="archiveRows"></div>
+        </details>
         <div class="admin-grid">
           <article class="panel admin-status-panel" id="adminStatusPanel"></article>
           <article class="panel location-admin-panel">
@@ -215,6 +241,13 @@
       </div>
 
       <div class="modal-body item-modal-body">
+        <div id="copySource" class="form-grid full">
+          <label class="field full">
+            <span>추가 방법</span>
+            <select id="existingItem"><option value="">새 물품 등록</option></select>
+          </label>
+          <small class="full">기존 물품을 고르면 사진·분류·용도를 불러옵니다. 원본은 그대로 두고 별도 재고로 추가합니다.</small>
+        </div>
         <div class="image-editor">
           <div class="image-frame">
             <img id="itemImagePreview" alt="물품 사진" />
@@ -247,6 +280,10 @@
             <input id="itemNameInput" type="text" placeholder="예: pH Meter" required aria-required="true" />
           </label>
 
+          <label class="field full" id="quickTarget">
+            <span>지도에서 지정한 위치로 배치</span>
+            <select id="zoneTarget" aria-label="구역 또는 서랍 선택"></select>
+          </label>
           <label class="field">
             <span>보관 장소</span>
             <select id="itemLocationSelect"></select>
@@ -290,6 +327,7 @@
 
       <div class="modal-footer">
         <button class="btn danger editable-only" id="deleteItemBtn" type="button">삭제</button>
+        <button class="btn ghost editable-only" id="moveItemBtn" type="button">이동</button>
         <button class="btn ghost" id="locateItem" type="button" hidden><span data-icon="map"></span>지도에서 보기</button>
         <div class="footer-spacer"></div>
         <button class="btn ghost" type="button" data-close-modal="itemModal">닫기</button>
@@ -425,12 +463,13 @@
   </div>
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false" aria-label="작업 알림"></div>
+  </div>
 
   <script defer src="./assets/walk/icons.js"></script>
-  <script defer src="./assets/walk/benches.js?v=20261228"></script>
-  <script defer src="./assets/walk/greenhouse-zones.js?v=20261228"></script>
-  <script defer src="./spaces.js?v=20261228"></script>
-  <script defer src="./inventory-assistant.js?v=20261228"></script>
-  <script defer src="./app.js?v=20261228"></script>
+  <script defer src="./assets/walk/benches.js?v=20261229-zones"></script>
+  <script defer src="./assets/walk/greenhouse-zones.js?v=20261229-zones"></script>
+  <script defer src="./spaces.js?v=20261229-zones"></script>
+  <script defer src="./inventory-assistant.js?v=20261229-zones"></script>
+  <script defer src="./app.js?v=20261229-zones"></script>
 </body>
 </html>

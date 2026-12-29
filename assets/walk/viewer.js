@@ -11,7 +11,20 @@ const spaceFrame = (() => {
   label.onclick = () => send({key:highlighted, stop:chosen});
   $("mapNames").append(label);
   const rooms = anchors.map(([name,x,y,stop]) => ({name,x,y,stop,zone:stopZone(stop)}));
+  const tour=isLab?stops.map((_,i)=>i):houseZones.tour(stops);
   if(!isLab) {
+    const menu=$("spots");
+    for(const opt of [...menu.options])if(opt.value!=="-1")opt.remove();
+    for(const i of tour){
+      const r=houseZones.numbered(i);
+      menu.add(new Option(r?"1동 · "+r.name:stops[i][0],String(i)));
+    }
+    const group=$("travel").querySelector("optgroup");
+    for(const opt of [...group.children])if(opt.textContent.includes("번방"))opt.remove();
+    group.prepend(...houseZones.numberedRooms.map(r=>new Option(r.name,r.goal)));
+    // Look through the A6 opening at the rear rack, not along the corridor.
+    stops[3][3]=[5.94,24.10,1.52];
+    stops[3][4]=[7.18,24.10,1.37];
     rooms.push({name:"중앙 복도", x:3.9,y:17,zone:1,stop:0});
     rooms.push({name:"1동", x:3.9,y:12,zone:0,stop:10}, {name:"2동",x:13.2,y:15,zone:0,stop:13});
   }
@@ -56,30 +69,33 @@ const spaceFrame = (() => {
     if(isLab && /^(실험실 철제 건조대|건조대 옆|벽면 수납장|작업 책상|갈색 유리 시약장|노란 보관장)/.test(o.k))return 0;
     if(isLab && /^(유리문 냉장고|스테인리스 냉장고|냉동고|유리 시약장)/.test(o.k))return 1;
     const byName = rooms.find(r=>o.k.startsWith(r.name)&&r.zone!==0);
-    return byName?.stop ?? roomAt(...position(o));
+    return byName?.stop ?? roomAt(o.cx,o.cy);
   }
   let bench=null, part="", cells=[];
   function benchCamera(w,h){
+    const offset=items.get(bench.key);
+    const dx=offset?.x||0,dy=offset?.y||0;
     // Orthographic projection keeps shelf edges parallel. Look down slightly to expose the worktop.
     if(bench.regions){
       const a=bench.angle*DEG, F=[sin(a),cos(a),0],R=[cos(a),-sin(a),0],U=[0,0,1];
-      const p=[bench.x-20*F[0],bench.y-20*F[1],bench.z];
+      const p=[bench.x+dx-20*F[0],bench.y+dy-20*F[1],bench.z];
       const height=Math.max(bench.height*1.38,bench.width*1.29*h/w)/scale;
       const row=(axis,m)=>[...axis,-dot(axis,p)].map(v=>v*m);
       return {F,R,U,p,height,persp:false,x:row(R,2*h/w/height),y:row(U,2/height),z:row(F,1)};
     }
-    const d=bench.dir||1, a=bench.cols?0:24*DEG;
+    const d=bench.dir||1, a=bench.cols?0:12*DEG;
     const F=[-d*cos(a),0,-sin(a)], R=[0,d,0], U=[-d*sin(a),0,cos(a)];
-    const center=bench.cols?[bench.x,bench.y,bench.z]:[bench.x+d*.32,3.75,1.48];
+    const center=bench.cols?[bench.x,bench.y,bench.z]:[bench.x+d*.32,3.75,1.17];
+    center[0]+=dx;center[1]+=dy;
     const p=center.map((x,i)=>x-20*F[i]);
-    const height=bench.cols?Math.max(bench.height*1.7,bench.width*1.19*h/w)/scale:Math.max(2.35,3.58*h/w)/scale;
+    const height=bench.cols?Math.max(bench.height*1.7,bench.width*1.19*h/w)/scale:Math.max(2.83,3.58*h/w)/scale;
     const row=(axis,m)=>[...axis,-dot(axis,p)].map(v=>v*m);
     return {F,R,U,p,height,persp:false,x:row(R,2*h/w/height),y:row(U,2/height),z:row(F,1)};
   }
   function paintBench(cam,w,h){
     const px=h/cam.height;
-    const levels=[2.39,1.99,1.66,1.39];
-    const edge=z=>h/2-px*((z-1.48)*cam.U[2]+.082*sin(24*DEG));
+    const levels=[2.30,1.99,1.66,1.39];
+    const edge=(z,depth=.238)=>h/2-px*((z-1.17)*cam.U[2]+(.32-depth)*sin(12*DEG));
     const parts=bench.parts||labBenches.parts;
     if(cells.length!==parts.length||cells[0]?.title!==parts[0]){
       cells.forEach(b=>b.remove());
@@ -89,6 +105,9 @@ const spaceFrame = (() => {
       b.className="bench-cell";
       b.title=name;
       b.setAttribute("aria-label",name);
+      const tag=document.createElement("span");
+      tag.textContent=name;
+      b.append(tag);
       b.onclick=()=>send({key:bench.key,side:bench.side,stop:chosen,part:part===name?"":name});
       $("mapNames").append(b);
       return b;
@@ -96,9 +115,10 @@ const spaceFrame = (() => {
     }
     cells.forEach((b,i)=>{
       const row=Math.floor(i/2), work=i===6;
-      const top=edge(levels[row]),bottom=work?h/2+px*.80:edge(levels[row+1]);
+      const top=edge(levels[row]),bottom=work?edge(.8,.73):edge(levels[row+1]);
       const left=w/2+(i%2?0:-1.5*px);
       b.hidden=!opt.equip;
+      b.classList.toggle("shelf-tag",!!bench.regions&&parts.length<=5);
       b.setAttribute("aria-pressed",String(part===b.title));
       if(bench.regions){
         const [,x1,y1,x2,y2]=bench.regions[i],dw=px*bench.width,dh=px*bench.height;
@@ -108,10 +128,16 @@ const spaceFrame = (() => {
         const width=px*bench.width/bench.cols,height=px*bench.height*bench.cols/parts.length;
         Object.assign(b.style,{left:(w/2-px*bench.width/2+i%bench.cols*width)+"px",
           top:(h/2-px*bench.height/2+Math.floor(i/bench.cols)*height)+"px",width:width+"px",height:height+"px"});
+      }else if(i>=labBenches.parts.length){
+        const drawer=bench.drawers[i-labBenches.parts.length];
+        const y=r=>edge(.8-.176*r,.73);
+        Object.assign(b.style,{left:(w/2+px*.49*(drawer.col-3))+"px",top:y(drawer.row)+"px",
+          width:px*.49+"px",height:(y(drawer.row+drawer.span)-y(drawer.row))+"px"});
       }else Object.assign(b.style,{left:left+"px",top:top+"px",width:px*(work?3:1.5)+"px",height:bottom-top+"px"});
     });
   }
   function benchLayer(key){
+    if(isGone(key))return false;
     if(bench.members)return bench.members.includes(key);
     return key===bench.key || (bench.cols===3 && /^작업 책상 3/.test(key));
   }
@@ -120,26 +146,26 @@ const spaceFrame = (() => {
     const [cx,cy,cz]=position(o);
     const key=o.k;
     const area=!isLab&&houseZones.byKey.get(key);
-    if(area){
+    if(area?.eye){
       const [x,y,z,a,b,v]=area.eye;
-      focus=[x,y,z];yaw=a*DEG;pitch=b*DEG;fov=v;
+      focus=[x+o.x,y+o.y,z];yaw=a*DEG;pitch=b*DEG;fov=v;
       return;
     }
     const face=isLab&&labBenches.faceFor(key,side);
     if(sink){
-      focus=[face.x,6.81,1.52];yaw=Math.PI;pitch=-.44;fov=70;
+      focus=[face.x+o.x,6.81+o.y,1.52];yaw=Math.PI;pitch=-.44;fov=70;
       return;
     }
     if(face?.dir){
-      focus=[face.x+face.dir*1.42,3.75,1.62];yaw=-face.dir*Math.PI/2;pitch=-.22;fov=90;
+      focus=[face.x+o.x+face.dir*1.42,3.75+o.y,1.62];yaw=-face.dir*Math.PI/2;pitch=-.22;fov=90;
       return;
     }
     if(isLab&&key==="흄후드"){
-      focus=[cx,2.13,1.31];yaw=Math.PI;pitch=-.13;fov=87;
+      focus=[cx,2.13+o.y,1.31];yaw=Math.PI;pitch=-.13;fov=87;
       return;
     }
     if(isLab&&key==="실험실 철제 건조대"){
-      focus=[6.57,6.74,1.34];yaw=Math.PI;pitch=-.38;fov=79;
+      focus=[6.57+o.x,6.74+o.y,1.34];yaw=Math.PI;pitch=-.38;fov=79;
       return;
     }
     if(isLab&&/^(스테인리스 냉장고|유리문 냉장고|냉동고 [12]|유리 시약장)$/.test(key)){
@@ -248,7 +274,9 @@ const spaceFrame = (() => {
     for(const {key,box,el,area,stop} of areas){
       el.hidden=true;
       if(mode!=="plan"||zone!==1||!opt.equip||!$("showNames").checked)continue;
-      const [x,y,X,Y]=box,[l,t]=point([x,y,0]),[r,b]=point([X,Y,0]);
+      const o=items.get(key);
+      if(!o||o.del)continue;
+      const [x,y,X,Y]=box,[l,t]=point([x+o.x,y+o.y,0]),[r,b]=point([X+o.x,Y+o.y,0]);
       const width=Math.abs(r-l),height=Math.abs(b-t);
       if(Math.max(l,r)<0||Math.min(l,r)>w||Math.max(t,b)<0||Math.min(t,b)>h)continue;
       if(chosen!=null&&scale>2&&stop!==chosen)continue;
@@ -273,7 +301,11 @@ const spaceFrame = (() => {
         send({room:here, walking:true});
       }
     }
-    if(inside && !moved && targetName){
+    if(inside && !isLab){
+      const at=tour.indexOf(moved&&tour.includes(liveRoom)?liveRoom:idx);
+      $("num").textContent=two(at+1)+" / "+two(tour.length);
+    }
+    if(inside && !moved && targetName && targetMesh){
       $("liveName").textContent=targetName;
       $("spots").value="-1";
     }
@@ -345,28 +377,38 @@ const spaceFrame = (() => {
     if(mode==="bench")return;
     const hit={};
     const key=rayHit(camera(r.width,r.height),r.width,r.height,e.clientX-r.left,e.clientY-r.top,hit);
+    const offset=items.get(key);
+    if(offset){hit.x-=offset.x;hit.y-=offset.y;hit.z-=offset.z}
     if(isLab&&hit.y>5.26&&labBenches.sink(key)){
       send({key:labBenches.sink(key),stop:0});
       return;
     }
     const area=!isLab&&houseZones.hitLocation(key,hit);
     if(area){send(area);return}
-    const face=isLab&&labBenches.faces.find(f=>f.key===key&&(hit.x-f.x)*f.dir>=0);
-    if(key)send({key,stop:roomForItem(items.get(key)),side:face?.side});
+    const face=isLab&&labBenches.faces.find(f=>f.key===(atlasLayout.sources.get(key)||key)&&(hit.x-f.x)*f.dir>=0);
+    if(key){
+      const stop=roomForItem(items.get(key));
+      if(!isLab&&houseZones.numbered(stop))send({room:stop});
+      else send({key,stop,side:face?.side});
+    }
   });
   function nextStop(i){
-    const stop=(i+stops.length)%stops.length;
+    const stop=tour[(i+tour.length)%tour.length];
     markObject("");
     visit("inside",stop);
     send({room:roomForStop(stop),walking:true});
   }
-  $("prev").onclick=()=>nextStop(idx-1);
-  $("next").onclick=()=>nextStop(idx+1);
-  $("spots").onchange=e=>{nextStop(Number(e.target.value));e.target.blur()};
+  const tourIndex=()=>tour.indexOf(!isLab&&$("spots").value==="-1"&&!targetMesh&&tour.includes(liveRoom)?liveRoom:idx);
+  $("prev").onclick=()=>nextStop(tourIndex()-1);
+  $("next").onclick=()=>nextStop(tourIndex()+1);
+  $("spots").onchange=e=>{nextStop(tour.indexOf(Number(e.target.value)));e.target.blur()};
   $("showNames").parentNode.firstChild.textContent="구역 이름 표시";
   $("notice").textContent="현장 자료를 바탕으로 만든 모형입니다. 일부 치수와 배치는 실제와 다를 수 있습니다.";
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){
+    if(!isLab&&mode==="inside"&&/^[1-9]$/.test(e.key)&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest("input,select,textarea")){
+      nextStop(tour.indexOf(houseZones.numberedRooms[Number(e.key)-1].stop));
+    }
+    if(e.key==="Escape"&&!e.repeat&&!e.isComposing&&!e.defaultPrevented){
       if(!$("settings").hidden)settings(false);
       else send({escape:true});
     }
@@ -377,12 +419,19 @@ const spaceFrame = (() => {
     else if(["plus","minus"].includes(action))$(action).click();
     else if(action==="stop")walkReset();
   }
+  function layout(records) {
+    atlasLayout.applyRecords(records);
+    if(ready)dirty();
+    const equipment = [...items.values()].filter(o=>!o.del).map(o=>({key:o.k,stop:roomForItem(o)}))
+      .filter(o=>isLab||!houseZones.numbered(o.stop));
+    if(!isLab)for(const o of equipment)o.area=houseZones.byKey.get(o.key)?.area;
+    if(isLab)for(const key of ["왼쪽 실험대","오른쪽 실험대"])if(!isGone(key))equipment.push({key:labBenches.sink(key),stop:0});
+    return equipment;
+  }
   async function start() {
     installWalk();
     await boot();
-    const equipment = [...items.values()].filter(o=>!o.del).map(o=>({key:o.k,stop:roomForItem(o)}));
-    if(!isLab)for(const o of equipment)o.area=houseZones.byKey.get(o.key)?.area;
-    if(isLab)for(const key of ["왼쪽 실험대","오른쪽 실험대"])equipment.push({key:labBenches.sink(key),stop:0});
+    const equipment=layout(window.frameElement?.atlasLayout||[]);
     const places = rooms.map(({name,stop,zone})=>({name,stop,zone}));
     if(!isLab)places.push({name:"야외 통로",stop:8,zone:0});
     send({init:true,flat,equipment,places,photos:photos.map(p=>p && new URL(p,location.href).href)});
@@ -399,7 +448,8 @@ const spaceFrame = (() => {
     return key==="실험실 철제 건조대"&&/^냉동고 [12]$/.test(targetMesh)&&cameraStart&&
       Math.hypot(focus[0]-cameraStart[0],focus[1]-cameraStart[1])<.16;
   }
-  return {paint, start, overview, select, visit, command, benchCamera, benchLayer, resetView, reframe, occludesFront};
+  return {paint, start, overview, select, visit, command, benchCamera, benchLayer, resetView, reframe, occludesFront,
+    layout,preview:atlasLayout.preview,offsets:atlasLayout.offsets};
 })();
 window.walkViewer=spaceFrame;
 spaceFrame.start();
