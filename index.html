@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0d1715" />
   <title>로그인 · GEH Lab Atlas</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./studio.css?v=20261229-access" />
+  <link rel="stylesheet" href="./studio.css?v=20261229-members" />
 </head>
 <body class="view-map theme-light">
   <main id="entry" aria-labelledby="entryTitle">
@@ -16,8 +16,30 @@
       <h1 id="entryTitle">GEH Lab Atlas</h1>
       <p class="entry-affiliation">충남대학교 시설환경원예학 연구실</p>
       <div class="entry-options">
-        <button type="button" id="entryGoogle" disabled><span data-icon="google" aria-hidden="true"></span>관리자 Google 로그인</button>
-        <form id="guestForm" method="post" aria-labelledby="guestTitle">
+        <div id="entryRoles" role="group" aria-label="로그인 유형">
+          <button type="button" data-role="member" aria-pressed="true">일반</button>
+          <button type="button" data-role="admin" aria-pressed="false">관리자</button>
+          <button type="button" data-role="guest" aria-pressed="false">게스트</button>
+        </div>
+        <form id="memberForm" method="post" novalidate aria-label="일반 구성원 로그인">
+          <div class="member-names">
+            <label>성<input id="memberFamily" name="family" autocomplete="family-name" maxlength="80" required disabled></label>
+            <label>이름<input id="memberGiven" name="given" autocomplete="given-name" maxlength="80" required disabled></label>
+          </div>
+          <p>GEH Lab의 한글 또는 영문 이름과 대조합니다. 매일 구성원 여부를 확인하고 1년마다 다시 인증합니다.</p>
+          <button type="submit" id="entryMember" disabled><span data-icon="google" aria-hidden="true"></span>Google로 로그인</button>
+          <details id="mailOption">
+            <summary>등록 이메일로 로그인</summary>
+            <label>GEH Lab 등록 이메일<input type="email" id="memberEmail" name="email" autocomplete="email" maxlength="254" disabled></label>
+            <button id="sendCode" type="button" disabled>인증번호 받기</button>
+            <div id="codeFields" hidden>
+              <label>인증번호 <span id="codeTimer"></span><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" disabled></label>
+              <button id="checkCode" type="button">확인하고 로그인</button>
+            </div>
+          </details>
+        </form>
+        <button type="button" id="entryGoogle" hidden disabled><span data-icon="google" aria-hidden="true"></span>관리자 Google 로그인</button>
+        <form id="guestForm" method="post" aria-labelledby="guestTitle" hidden>
           <h2 id="guestTitle">게스트</h2>
           <label for="guestId">아이디</label>
           <input id="guestId" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required disabled />
@@ -26,7 +48,7 @@
           <button type="submit" id="entryGuest" disabled aria-describedby="guestHelp"><span data-icon="user" aria-hidden="true"></span>게스트 로그인</button>
         </form>
       </div>
-      <p id="guestHelp">게스트는 공간과 물품을 조회만 할 수 있습니다.</p>
+      <p id="guestHelp" hidden>게스트는 공간과 물품을 조회만 할 수 있습니다.</p>
       <p id="entryStatus" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다…</p>
       <button type="button" id="entryRetry" hidden>다시 연결</button>
       <noscript>로그인하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
@@ -235,16 +257,14 @@
   <div class="modal-overlay" id="itemModal" aria-hidden="true">
     <div class="modal-card item-modal-card" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" aria-describedby="itemModalDescription" tabindex="-1">
       <div class="modal-head">
-        <div>
-          <h2 id="itemModalTitle">물품 상세</h2>
-          <p class="modal-description" id="itemModalDescription">물품 정보와 보관 상태를 확인하거나 수정합니다.</p>
-        </div>
+        <h2 id="itemModalTitle">물품 상세</h2>
         <div class="modal-head-actions">
           <span class="readonly-badge" id="readOnlyBadge">읽기 전용</span>
           <button class="icon-btn" type="button" data-close-modal="itemModal" aria-label="닫기">
             <span data-icon="x"></span>
           </button>
         </div>
+        <p class="modal-description" id="itemModalDescription">물품 정보와 보관 상태를 확인하거나 수정합니다.</p>
       </div>
 
       <div class="modal-body item-modal-body">
@@ -287,20 +307,23 @@
             <input id="itemNameInput" type="text" placeholder="예: pH Meter" required aria-required="true" />
           </label>
 
-          <label class="field full" id="quickTarget">
-            <span>지도에서 지정한 위치로 배치</span>
-            <select id="zoneTarget" aria-label="구역 또는 서랍 선택"></select>
+          <label class="field full">
+            <span>공간 <small id="itemAreaGroup"></small></span>
+            <select id="itemAreaSelect" aria-label="공간" aria-describedby="itemAreaGroup"></select>
           </label>
-          <label class="field">
+          <label class="field" id="itemPlaceField">
             <span>보관 장소</span>
             <select id="itemLocationSelect"></select>
           </label>
-
-          <label class="field">
+          <label class="field" id="itemZoneField" hidden>
             <span>세부 위치</span>
-            <input id="itemDetailLocationInput" type="text" placeholder="예: 3번 선반 / A-1" list="benchLocations" />
-            <datalist id="benchLocations"></datalist>
+            <select id="zoneTarget"></select>
           </label>
+          <label class="field" id="itemCustomField" hidden>
+            <span>세부 위치</span>
+            <input id="itemDetailLocationInput" type="text" placeholder="예: 3번 선반 / A-1" />
+          </label>
+          <small class="full" id="itemLocationNote" role="status" hidden></small>
 
           <label class="field">
             <span>수량</span>
@@ -473,10 +496,11 @@
   </div>
 
   <script defer src="./assets/walk/icons.js"></script>
-  <script defer src="./assets/walk/benches.js?v=20261229-zones"></script>
-  <script defer src="./assets/walk/greenhouse-zones.js?v=20261229-zones"></script>
-  <script defer src="./spaces.js?v=20261229-zones"></script>
-  <script defer src="./inventory-assistant.js?v=20261229-access"></script>
-  <script defer src="./app.js?v=20261229-access"></script>
+  <script defer src="./assets/walk/benches.js?v=20261229-members"></script>
+  <script defer src="./assets/walk/greenhouse-zones.js?v=20261229-members"></script>
+  <script defer src="./assets/walk/catalog.js?v=20261229-members"></script>
+  <script defer src="./spaces.js?v=20261229-members"></script>
+  <script defer src="./inventory-assistant.js?v=20261229-members"></script>
+  <script defer src="./app.js?v=20261229-members"></script>
 </body>
 </html>

@@ -125,7 +125,7 @@ body:fullscreen.inside:has(#walkAim[hidden]) header{display:grid}
 #view [hidden]{display:none!important}
 @media(max-width:720px){#stamp{max-width:calc(100% - 20px);padding:4px}#spots{max-width:196px;font-size:12px}}
 @media(max-height:450px) and (pointer:coarse){#walkHUD{bottom:12px;left:116px;right:auto}.inside #tools{display:none}}
-</style><link rel="stylesheet" href="./viewer.css?v=20261229-zones"></head><body>
+</style><link rel="stylesheet" href="./viewer.css?v=20261229-members"></head><body>
 <header>
 <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2l14 7v14l-14 7-14-7ZM2 9l14 7 14-7M16 16v14M9 5.5l14 7V20l-7 3.5-7-3.5v-7.5l14-7"/></svg><div><strong>온실 1·2동</strong><small>GEH　/　3D 공간 탐색</small></div></div>
 <nav class="modes" aria-label="시점">
@@ -244,7 +244,7 @@ let mode='orbit',idx=8,zone=0,focus=[3.90,14.65,1],yaw=0,pitch=0,scale=1,fov=72,
 let horizontal=true;
 const homeStop=[8,0,16];
 function itemsMoved(k){let o=typeof items!=='undefined'&&items.get(k);return !!(o&&(o.x||o.y))}
-function section(k){if(mode==='plan'&&houseZones.annex(k))return 1;return /^(Ground|Rear|Porch|야외)/.test(k)?0:/^(B |2동)/.test(k)?2:1}
+function section(k){return /^(Ground|Rear|Porch|야외)/.test(k)||houseZones.annex(k)?0:/^(B |2동)/.test(k)?2:1}
 function hasCover(){return mode==='orbit'&&opt.shell}
 function accessible(k){return hasCover()?(!zone&&section(k)===0):!zone||section(k)===zone}
 function choose(type,i=idx){
@@ -280,6 +280,7 @@ function camera(w,h){
 function layer(k,cam){
  if(mode==='bench')return opt.equip&&spaceFrame.benchLayer(k)?4:-1;
  if(isGone(k))return -1;
+ if(spaceFrame.porchPlan())return opt.equip&&houseZones.racks.includes(k)?4:-1;
 
  if(!cam.persp&&zone&&section(k)!==zone){
    const front=zone===1?(k==='Rear'||k.startsWith('Porch')||(k.startsWith('야외')&&!k.includes('2동'))):k.startsWith('야외 · 2동');
@@ -398,6 +399,10 @@ function gpu(gl){
   gl.disable(gl.BLEND);let semi=false;
   for(let {k,a,j,n,o,box,m} of batches){
    const z=layer(k,cam);if(z<0)continue;
+   if(cam.projections){
+    const c=cam.projections.get(k);
+    gl.uniform4fv(X,c.x);gl.uniform4fv(Y,c.y);gl.uniform4fv(Z,c.z);gl.uniform3fv(E,c.p);
+   }
    if(cam.persp&&!/^(Door |B Gate )/.test(k)&&outside(o?bounds(o):box,planes))continue;
    if(a&&!semi){semi=true;gl.enable(gl.BLEND);gl.depthMask(false)}
    gl.uniform1f(F,k===highlighted?1:0);gl.uniform1i(K,m);gl.uniform1f(L,z);
@@ -410,7 +415,8 @@ function gpu(gl){
  };
 }
 function raster(cam,W,H,out){
- const D=new Float32Array(W*H),v=new Float32Array(V.length),A=cam.x,B=cam.y,E=cam.z;
+ const D=new Float32Array(W*H),v=new Float32Array(V.length);
+ let {x:A,y:B,z:E}=cam;
  let alpha=false,tinting=false;let opacity=1;
  function fill(x,y,z,r,g,b,l,m,d,s,t,u,i,j,k,R,G,B){
   let ax=l-x,ay=m-y,bx=i-x,by=j-y,det=ax*by-bx*ay;
@@ -443,6 +449,7 @@ function raster(cam,W,H,out){
  }
  for(let [name,isGlass,start,count] of groups){
   let cap=layer(name,cam);if(cap<0)continue;
+  if(cam.projections)({x:A,y:B,z:E}=cam.projections.get(name));
   alpha=isGlass;tinting=name===highlighted;
   for(let j=start;j<start+count;j+=3){
    let a=4*I[j],b=4*I[j+1],c=4*I[j+2];if(alpha)opacity=C[a+3]/255;
@@ -1279,11 +1286,12 @@ const anchors=isLab?[
 ]:[
  ['1번방',1.61,13.22,23],['2번방',1.61,16.15,24],['3번방',1.61,19.11,25],['4번방',1.61,23.55,26],['5번방',3.90,28.13,27],
  ['6번방',6.25,24.08,3],['7번방',6.25,19.27,28],['8번방',6.25,14.18,29],['9번방',6.77,8.12,1],['사무실',2.03,9.18,4],
- ['창고',2.02,3.52,32],['현관',5.84,2.16,30],['앞 전실',13.17,4.72,43],['2동 내실',13.2,16.6,20],['뒤 전실',12.26,28.17,46],['건조기 2대',15.87,30.13,49],['앞 외부 창고',2.93,-1.50,52],['뒤 외부 창고',4.2,30.46,53]
+ ['창고',2.02,3.52,32],['현관',5.84,2.16,30],['앞 전실',13.17,4.72,43],['2동 내실',13.2,16.6,20],['뒤 전실',12.26,28.17,46],['2동 뒤 외부 창고',13.2,30.13,49],['앞 외부 창고',2.93,-1.50,52],['뒤 외부 창고',4.2,30.46,53]
 ];
 function placeName(x,y){
  if(isLab)return x<.03?(y>6.07?'보관실':y>4.08?'물품 창고':'사무실'):(y>6.59?'창가 분석대':x>6.17?'냉장·냉동고 쪽':x<2.04&&y<2.49?'흄후드 쪽':'중앙 실험실');
- if(x>9.4&&x<17&&y>3.88&&y<31.13)return '2동 · '+(y<5.38?'앞 전실':y<8.98?'입구':y<25.05?(x<10.71||x>15.69?'측면 통로':'내실'):y<27.37?'뒤쪽 입구':y<29.08?'뒤 전실':'건조기 · 출구');
+ if(x>9.4&&x<17&&y>=29.08&&y<31.13)return '2동 뒤 외부 창고';
+ if(x>9.4&&x<17&&y>3.88&&y<29.08)return '2동 · '+(y<5.38?'앞 전실':y<8.98?'입구':y<25.05?(x<10.71||x>15.69?'측면 통로':'내실'):y<27.37?'뒤쪽 입구':'뒤 전실');
  if(x>.88&&x<5.05&&y>-2.95&&y<0)return '1동 · 앞 외부 창고';
  if(x>-.05&&x<7.85&&y>=29.35&&y<31.32)return '1동 · 뒤 외부 창고';
  if(x<0||x>7.8||y<0||y>29.35)return '온실 외부';
@@ -1311,4 +1319,4 @@ $('showNames').checked=true;$('showNames').onchange=()=>dirty();
 
 
 </script>
-<script src="./greenhouse-zones.js?v=20261229-zones"></script><script src="./layout.js?v=20261229-zones"></script><script src="./viewer.js?v=20261229-zones"></script></body></html>
+<script src="./greenhouse-zones.js?v=20261229-members"></script><script src="./layout.js?v=20261229-members"></script><script src="./viewer.js?v=20261229-members"></script></body></html>

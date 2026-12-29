@@ -1,0 +1,12 @@
+{
+  "name": "geh-lab-atlas",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "firebase-admin": "14.7.0",
+    "nodemailer": "11.4.1"
+  }
+}

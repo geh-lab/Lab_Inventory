@@ -1,6 +1,13 @@
 // World coordinates (metres) for the 1동 floor plan and the fronts of storage units.
 // Each key is also the stable location stored with an item, including after renaming.
 const houseZones=(()=>{
+  const buildings={1:"1동(Main)",2:"2동"};
+  // Both outdoor views share the same geometry (zone 0), but not the same inventory.
+  function sectionFor(stop){
+    const building=[12,13,20,43,46,48,49,50].includes(stop)?2:1;
+    const outdoor=[8,10,12,13,48,49,50,52,53].includes(stop);
+    return {building,zone:outdoor?0:building,label:buildings[building]+" - "+(outdoor?"외부":"내부")};
+  }
   // Camera IDs are also used by photos and walking routes. Keep them stable
   // while the public tour shows just one stop per numbered room, in order.
   const numberedRooms=[23,24,25,26,27,3,28,29,1].map((stop,i)=>({
@@ -9,7 +16,7 @@ const houseZones=(()=>{
   }));
   function numbered(value){
     if(typeof value==="number")return numberedRooms.find(r=>r.stop===value);
-    const n=String(value||"").match(/^\s*(?:온실[\s·-]*)?(?:1동[\s·-]*)?([1-9])\s*번\s*방(?!\s*(?:앞|옆|밖|으로|에서))/);
+    const n=String(value||"").match(/^\s*(?:온실[\s·-]*)?(?:1동(?:\(Main\))?[\s·-]*(?:내부[\s·-]*)?)?([1-9])\s*번\s*방(?!\s*(?:앞|옆|밖|으로|에서))/i);
     return n?numberedRooms[Number(n[1])-1]:undefined;
   }
   function tour(stops){
@@ -18,7 +25,7 @@ const houseZones=(()=>{
   const rooms={
     0:[3.05,10.55,5.9,18.25], 4:[0,6.7,4.2,11.77],
     30:[4.2,0,7.84,4],32:[0,0,4.2,6.7],
-    52:[.72,-3.35,5.85,0],53:[-.1,29.31,7.91,31.83]
+    49:[9.86,29.08,16.64,31.12],52:[.82,-3.05,5.15,0],53:[-.1,29.31,7.91,31.83]
   };
   const zones=[];
   function add(stop,key,box,eye,members=[],front){
@@ -87,7 +94,8 @@ const houseZones=(()=>{
   }
   add(32,"창고 · 오단 선반 01",[2.91,0,4.15,.8],[3.52,2.1,1.23,180,-4,94],
     ["창고 · 남쪽 선반 공구함과 소형 자재","창고 · 말아 둔 차광막과 타공 보드"],tiers(3.53,.8,180,1.24,rack));
-  add(32,"창고 · 창가 차광포와 단열판 더미",[.91,.02,2.91,.79],[1.93,2.37,1.61,180,-19,74]);
+  add(32,"창고 · 창가 차광포와 단열판 더미",[.91,.02,2.91,.79],[1.93,2.37,1.61,180,-19,74],[],
+    [1.91,.79,1.665,180,2,2.07,[]]);
   add(32,"창고 · 오단 선반 02",[.09,.06,.89,1.06],[2.27,.56,1.27,-90,-4,95],
     ["창고 · 부품함 두 개와 택배 상자","창고 · 스프레이 캔과 보관 용기","창고 · 백색 홈통과 스티로폼 묶음"],
     tiers(.89,.56,-90,1,rack.slice(1).map(z=>z+.02)));
@@ -119,10 +127,37 @@ const houseZones=(()=>{
     [leaf]:"사무실 · 엽면적 측정기 서랍",[desk]:"사무실 · 엽면적 측정기 책상",[cube]:"사무실 · 식물 촬영 큐브 선반",
   };
   const label=k=>names[k]||k;
-  const annex=k=>/^(Porch|Rear|야외 · 1동 (앞 외부 창고|접이식 의자|쓰레받기|노란 운반차|삽과|포개진|종이 상자|앞 검정|앞 적벽돌|외부 자재))/.test(k)?52:
-    /^야외 · (뒤창고|1동 (뒤편|접이식 사다리|손수레))/.test(k)?53:0;
+  const annex=k=>/^2동 · (태양 건조기|출구 · |뒤 외부 창고)/.test(k)?49:
+    /^(Porch|야외 · 1동 (앞 외부 창고|접이식 의자|쓰레받기|노란 운반차|삽과|포개진|종이 상자|앞 검정|앞 적벽돌|외부 자재))/.test(k)?52:
+    /^(Rear|야외 · (뒤창고|1동 (뒤편|접이식 사다리|손수레)))/.test(k)?53:0;
   const byKey=new Map(zones.map(z=>[z.key,z]));
   const byMesh=new Map(zones.flatMap(z=>z.members.map(k=>[k,z])));
+  // Order follows the floor plan, not the source model's equipment numbers.
+  const stockroom=zones.filter(z=>z.stop===32).map(z=>z.key);
+  const rows=[stockroom.slice(0,4),stockroom.slice(4,7),stockroom.slice(7),
+    racks.slice(0,2),[racks[2]],racks.slice(3)];
+  const shelfRow=key=>rows.find(row=>row.includes(key));
+  const shelfRows=stop=>rows.filter(row=>byKey.get(row[0]).stop===stop);
+  const shelfName=key=>stockroom.includes(key)?"선반 "+byKey.get(key).area:"";
+  // Unfold adjoining walls for the front view only; each column keeps its
+  // own mesh orientation, dimensions and inventory key.
+  function shelfStrip(key,visible){
+    const row=shelfRow(key);
+    if(!row)return;
+    const columns=[],members=new Map();
+    let width=0,top=0;
+    for(const k of row){
+      if(!visible(k))continue;
+      const f=byKey.get(k).front;
+      const column={front:f,left:width,title:shelfName(k)||label(k).split(" · ").at(-1)};
+      columns.push(column);
+      for(const member of f.members)members.set(member,column);
+      width+=f.width;
+      top=Math.max(top,f.z+f.height/2);
+    }
+    if(!columns.length)return;
+    return {columns,members,width,top};
+  }
   // Project a 3D hit into the same local coordinates as the front-view buttons.
   function hitLocation(key,hit){
     const zone=key===leaf && hit.y>8.69 ? byKey.get(desk) : byMesh.get(key);
@@ -144,6 +179,7 @@ const houseZones=(()=>{
     [main]:"사무실 · 작업 테이블 아래 서랍",[leaf]:"사무실 · 3단 서랍",[desk]:"사무실 · 보조대 아래 수납공간"};
   for(const p of places){
     const name=label(p.key);
+    if(shelfName(p.key))lookup.set(norm("창고"+shelfName(p.key)+p.part),p);
     for(const k of [p.key,name,name.replace(/^사무실 · /,""),oldNames[p.key]].filter(Boolean))lookup.set(norm(k+p.part),p);
   }
   ["상단 · 선풍기","중상단 · 주전자와 컵","중하단 · 용기","하단 · 바구니와 상자"].forEach((part,i)=>{
@@ -169,10 +205,10 @@ const houseZones=(()=>{
       for(const k of [key,label(key)])lookup.set(norm(k+part),p);
     }
   }
-  const resolve=s=>lookup.get(norm(s).replace(/^(온실)?(1동)?/,"").replace(/(구역\d+)\([^()]*\)$/,"$1"));
+  const resolve=s=>lookup.get(norm(s).replace(/^(온실)?(1동(?:\(Main\))?(?:내부|외부)?)?/i,"").replace(/(구역\d+)\([^()]*\)$/,"$1"));
   const explicit=i=>/^온실/.test(norm(i.loc))&&resolve(i.loc);
   function match(i){
     return resolve(i.loc)||resolve(i.location?.label);
   }
-  return {rooms,zones,byKey,byMesh,annex,label,places,match,explicit,hitLocation,numbered,numberedRooms,tour,racks,registerCopy};
+  return {rooms,zones,byKey,byMesh,annex,label,places,match,explicit,hitLocation,numbered,numberedRooms,tour,racks,registerCopy,buildings,sectionFor,shelfRow,shelfRows,shelfName,shelfStrip};
 })();

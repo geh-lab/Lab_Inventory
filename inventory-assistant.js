@@ -9,6 +9,7 @@ const inventoryAssistant=(()=>{
   const qtyPattern=/(?:^|[^\d.,+\-])(\d{1,6})\s*(?:개|병|통|팩|세트|박스)/g;
   const relative=/증가|감소|추가로|더\s*(?:샀|추가)|늘[려리]|줄[여이]|남기고|썼|사용했|빼|차감|더해|증감|입고|출고|차이/;
   const fieldNames={location:"위치",quantity:"수량",newName:"이름"};
+  const registerLabel="물품 등록 (사진)";
 
   function find(query){
     const q=norm(query);
@@ -29,19 +30,20 @@ const inventoryAssistant=(()=>{
     if(!q)return [];
     const available=getAllLocationsFromData().filter(l=>!spaces.retired(l)&&!l.hidden);
     const choices=[];
-    const add=(locationId,detail,aliases=[])=>{
+    const add=(locationId,detail,aliases=[],title)=>{
       const location=available.find(l=>l.id===locationId);
       if(!location)return;
-      const label=detail?location.label+" · "+detail:location.label;
-      const names=[label,detail,...aliases].filter(Boolean).map(norm);
+      const original=detail?location.label+" · "+detail:location.label;
+      const label=title||original;
+      const names=[label,original,detail,...aliases].filter(Boolean).map(norm);
       const exact=names.includes(q);
       if(exact || (!detail && names.some(n=>n.includes(q)))){
         choices.push({locationId,detail,label,exact});
       }
     };
     for(const l of available)add(l.id,"",[l.major+l.label]);
-    for(const {id,address,title,raw} of spaces.targets()){
-      add(id,address,[raw,title,title.replace(/^(실험실|온실) · /,""),address.replace(/^(갈색 )?유리 /,"")]);
+    for(const {id,address,title,raw,aliases} of spaces.targets()){
+      add(id,address,[raw,...aliases,title.replace(/^(실험실|온실) · /,""),address.replace(/^(갈색 )?유리 /,"")],title);
     }
     const exact=choices.filter(c=>c.exact);
     return Array.from(new Map((exact.length?exact:choices).map(c=>[c.locationId+"/"+c.detail,c])).values());
@@ -119,8 +121,8 @@ const inventoryAssistant=(()=>{
     return group;
   }
   function access(){
-    if(canEdit())return true;
-    say("수정과 사진 등록은 편집 권한이 있는 관리자 계정으로 로그인해 주세요. 위치와 수량은 바로 조회할 수 있어요.");
+    if(canChangeItems())return true;
+    say("물품 수정과 등록은 일반 구성원 또는 관리자 계정으로 로그인해 주세요. 위치와 수량은 바로 조회할 수 있어요.");
     return false;
   }
   function current(item){
@@ -157,7 +159,7 @@ const inventoryAssistant=(()=>{
     }
     const questions={
       quantity:"변경 후 총수량은 몇 개인가요? 숫자로 알려 주세요.",
-      location:"어디로 옮겼나요? 등록된 장소나 장비 이름을 알려 주세요.",
+      location:"어디로 옮겼나요? 보관 장소와 구역을 알려 주세요. 수정안을 검토하고 저장을 눌러야 반영돼요.",
       newName:"새 물품명을 정확히 입력해 주세요."
     };
     say(item.name+" · "+questions[field]);
@@ -233,7 +235,7 @@ const inventoryAssistant=(()=>{
         closeModal("assistantModal");
         openItemModal(item);
       });
-      if(canEdit())button(group,editing?"이 물품 선택":"수정 제안",()=>propose(item,editing?draft:{}),editing);
+      if(canChangeItems())button(group,editing?"이 물품 선택":"수정 제안",()=>propose(item,editing?draft:{}),editing);
     }
     const after=start+page.length;
     if(after<items.length)button(choices(),"다음 결과 보기",()=>results(items,draft,after));
@@ -256,7 +258,7 @@ const inventoryAssistant=(()=>{
     selected=items.length===1?items[0]:null;
     if(!items.length){
       say("‘"+draft.query+"’에 해당하는 재고를 찾지 못했어요. 제품 라벨에 적힌 이름으로 다시 찾아보세요.");
-      if(canEdit())button(choices(),"사진으로 새 물품 등록",()=>register({query:draft.query}));
+      if(canChangeItems())button(choices(),registerLabel,()=>register({query:draft.query}));
       return;
     }
     if(edit&&selected)propose(selected,draft);
@@ -363,17 +365,17 @@ const inventoryAssistant=(()=>{
   }
   function reset(){
     clear();
-    const member=canEdit();
-    mode.textContent=member?"로그인됨 · 편집 가능":"게스트 · 기본 검색";
-    byId("assistantNotice").textContent=member?"AI 연결 시 입력한 질문만 보냅니다. 사진은 보내지 않습니다.":"게스트는 AI 연결 없이 물품 위치와 수량을 검색할 수 있습니다.";
+    const member=canChangeItems();
+    mode.textContent=canEdit()?"관리자 · 편집 가능":member?"일반 구성원 · 물품 편집":"게스트 · 기본 검색";
+    byId("assistantNotice").textContent=canEdit()?"AI 연결 시 입력한 질문만 보냅니다. 사진은 보내지 않습니다.":member?"기본 검색으로 동작하며, 물품 화면에서 저장해야 반영됩니다.":"게스트는 AI 연결 없이 물품 위치와 수량을 검색할 수 있습니다.";
     say("어떤 물품을 찾으세요?","title");
     say("이름을 입력하면 보관 위치와 수량을 찾아드려요.");
     const group=choices();
     button(group,"염산 어디 있어?",()=>{input.value="염산 어디 있어?";byId("assistantForm").requestSubmit()});
-    if(canEdit()){
+    if(member){
       button(group,"물품 수정",()=>handle({action:"edit"}));
-      button(group,"사진으로 등록",()=>register(),true);
-    }else say("변경과 등록은 관리자만 할 수 있습니다.","note");
+      button(group,registerLabel,()=>register(),true);
+    }else say("물품 등록과 수정은 일반 구성원과 관리자만 할 수 있습니다.","note");
     if(byId("assistantModal").classList.contains("open"))reveal();
   }
   function init(){

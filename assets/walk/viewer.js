@@ -10,23 +10,30 @@ const spaceFrame = (() => {
   label.hidden = true;
   label.onclick = () => send({key:highlighted, stop:chosen});
   $("mapNames").append(label);
-  const rooms = anchors.map(([name,x,y,stop]) => ({name,x,y,stop,zone:stopZone(stop)}));
+  const rooms = anchors.map(([name,x,y,stop]) => ({name,x,y,stop,zone:!isLab?houseZones.sectionFor(stop).zone:stopZone(stop)}));
   const tour=isLab?stops.map((_,i)=>i):houseZones.tour(stops);
   if(!isLab) {
+    const main=houseZones.buildings[1];
+    for(const [i,view] of [[48,"적재 공간"],[49,"태양 건조기 2대"],[50,"출구"]]){
+      stops[i][0]="외부 · 2동 뒤 외부 창고 · "+view;
+      stops[i][5]=0;
+    }
+    $("area1").textContent=main;
     const menu=$("spots");
     for(const opt of [...menu.options])if(opt.value!=="-1")opt.remove();
     for(const i of tour){
       const r=houseZones.numbered(i);
-      menu.add(new Option(r?"1동 · "+r.name:stops[i][0],String(i)));
+      menu.add(new Option(r?main+" · "+r.name:stops[i][0].replace(/^1동 · /,main+" · "),String(i)));
     }
     const group=$("travel").querySelector("optgroup");
+    group.label=main;
     for(const opt of [...group.children])if(opt.textContent.includes("번방"))opt.remove();
     group.prepend(...houseZones.numberedRooms.map(r=>new Option(r.name,r.goal)));
     // Look through the A6 opening at the rear rack, not along the corridor.
     stops[3][3]=[5.94,24.10,1.52];
     stops[3][4]=[7.18,24.10,1.37];
     rooms.push({name:"중앙 복도", x:3.9,y:17,zone:1,stop:0});
-    rooms.push({name:"1동", x:3.9,y:12,zone:0,stop:10}, {name:"2동",x:13.2,y:15,zone:0,stop:13});
+    rooms.push({name:main, x:3.9,y:12,zone:0,stop:10}, {name:"2동",x:13.2,y:15,zone:0,stop:13});
   }
   for(const [i,room] of rooms.entries()) {
     const el = pins[i] || document.createElement("button");
@@ -45,13 +52,14 @@ const spaceFrame = (() => {
       if(name==="중앙 실험실")return y<1.4&&x>5 ? 4 : 0;
       if(name==="냉장·냉동고")return 1;
     }
-    return rooms.find(r=>r.name===name)?.stop ?? (location.startsWith("2동") ? 20 : 8);
+    return rooms.find(r=>r.name===name)?.stop ?? (location.startsWith("2동") ? 20 : x>=9.4?12:8);
   }
   function roomForStop(stop) {
     const title = stops[stop][0];
+    if(!isLab&&[48,49,50].includes(stop))return 49;
     const exact = rooms.find(r=>r.stop===stop);
     if(exact)return exact.stop;
-    if(!isLab && title.startsWith("외부"))return title.includes("앞 외부")?52:title.includes("뒤 외부")?53:8;
+    if(!isLab && title.startsWith("외부"))return title.includes("앞 외부")?52:title.includes("뒤 외부")?53:title.startsWith("외부 · 2동")?12:8;
     const room = rooms.find(r=>title.includes(r.name)&&r.zone!==0);
     return room?.stop ?? roomAt(...stops[stop][3]);
   }
@@ -61,6 +69,7 @@ const spaceFrame = (() => {
   };
   function roomForItem(o) {
     if(!isLab){
+      if(o.k.startsWith("야외 · 2동"))return 12;
       const stop=houseZones.byMesh.get(o.k)?.stop??houseZones.annex(o.k);
       if(stop||o.k.startsWith("복도 · "))return stop;
     }
@@ -71,9 +80,25 @@ const spaceFrame = (() => {
     const byName = rooms.find(r=>o.k.startsWith(r.name)&&r.zone!==0);
     return byName?.stop ?? roomAt(o.cx,o.cy);
   }
-  let bench=null, part="", cells=[];
+  let bench=null,strip=null,part="",cells=[],paintedStrip;
+  function stripCamera(w,h){
+    const {width,top,columns}=strip;
+    const height=Math.max((top+.44)*1.24,width*1.12*h/w)/scale;
+    const projections=new Map();
+    for(const column of columns){
+      const {front:f,left}=column,o=items.get(f.key);
+      const a=f.angle*DEG, F=[sin(a),cos(a),0], R=[cos(a),-sin(a),0], U=[0,0,1];
+      const shift=left+f.width/2-width/2;
+      const p=[f.x+o.x-20*F[0]-shift*R[0],f.y+o.y-20*F[1]-shift*R[1],(top+.24)/2+o.z];
+      const row=(axis,m)=>[...axis,-dot(axis,p)].map(v=>v*m);
+      const projection={F,R,U,p,height,persp:false,x:row(R,2*h/w/height),y:row(U,2/height),z:row(F,1)};
+      for(const member of f.members)projections.set(member,projection);
+    }
+    return {...projections.get(bench.key),projections};
+  }
   function benchCamera(w,h){
-    const offset=items.get(bench.key);
+    if(strip)return stripCamera(w,h);
+    const offset=items.get(bench.owner||bench.key);
     const dx=offset?.x||0,dy=offset?.y||0;
     // Orthographic projection keeps shelf edges parallel. Look down slightly to expose the worktop.
     if(bench.regions){
@@ -92,7 +117,52 @@ const spaceFrame = (() => {
     const row=(axis,m)=>[...axis,-dot(axis,p)].map(v=>v*m);
     return {F,R,U,p,height,persp:false,x:row(R,2*h/w/height),y:row(U,2/height),z:row(F,1)};
   }
+  function paintStrip(cam,w,h){
+    if(paintedStrip!==strip){
+      cells.forEach(b=>b.remove());
+      cells=[];
+      paintedStrip=strip;
+      for(const column of strip.columns){
+        const {front:f,title}=column;
+        const add=(name,box,heading=false)=>{
+          const el=document.createElement("button");
+          el.type="button";
+          el.className=heading?"shelf-heading":"bench-cell shelf-tag";
+          const tag=document.createElement("span");
+          tag.textContent=name;
+          el.title=heading?title:title+" · "+name;
+          el.setAttribute("aria-label",el.title);
+          el.append(tag);
+          el.onclick=()=>send({key:f.key,stop:chosen,part:heading||!f.parts.length||bench.key===f.key&&part===name?"":name});
+          $("mapNames").append(el);
+          cells.push(el);
+          column.buttons.push({el,name,box,heading});
+        };
+        column.buttons=[];
+        add(title,null,true);
+        for(const box of f.regions)add(box[0],box);
+        if(!f.parts.length)add("차광포·단열판",["",0,0,1,1]);
+      }
+    }
+    const px=h/cam.height,left=(w-strip.width*px)/2,mid=h/2+(strip.top+.24)*px/2;
+    for(const {front:f,left:x,buttons} of strip.columns){
+      const y=mid-(f.z+f.height/2)*px;
+      for(const {el,name,box,heading} of buttons){
+        const [,l,t,r,b]=box||["",0,0,1,1];
+        const active=bench.key===f.key;
+        el.hidden=!opt.equip;
+        el.setAttribute("aria-pressed",String(active&&(heading||!f.parts.length||part===name)));
+        Object.assign(el.style,{left:left+(x+l*f.width)*px+"px",width:(r-l)*f.width*px+"px",
+          top:(heading?mid-strip.top*px-36:y+t*f.height*px)+"px",height:heading?"32px":(b-t)*f.height*px+"px"});
+      }
+    }
+  }
   function paintBench(cam,w,h){
+    if(strip)return paintStrip(cam,w,h);
+    if(paintedStrip){
+      cells.forEach(b=>b.remove());
+      cells=[];paintedStrip=null;
+    }
     const px=h/cam.height;
     const levels=[2.30,1.99,1.66,1.39];
     const edge=(z,depth=.238)=>h/2-px*((z-1.17)*cam.U[2]+(.32-depth)*sin(12*DEG));
@@ -118,7 +188,7 @@ const spaceFrame = (() => {
       const top=edge(levels[row]),bottom=work?edge(.8,.73):edge(levels[row+1]);
       const left=w/2+(i%2?0:-1.5*px);
       b.hidden=!opt.equip;
-      b.classList.toggle("shelf-tag",!!bench.regions&&parts.length<=5);
+      b.classList.toggle("shelf-tag",!!bench.regions&&!isLab&&parts.length<=5);
       b.setAttribute("aria-pressed",String(part===b.title));
       if(bench.regions){
         const [,x1,y1,x2,y2]=bench.regions[i],dw=px*bench.width,dh=px*bench.height;
@@ -128,6 +198,10 @@ const spaceFrame = (() => {
         const width=px*bench.width/bench.cols,height=px*bench.height*bench.cols/parts.length;
         Object.assign(b.style,{left:(w/2-px*bench.width/2+i%bench.cols*width)+"px",
           top:(h/2-px*bench.height/2+Math.floor(i/bench.cols)*height)+"px",width:width+"px",height:height+"px"});
+      }else if(bench.equipment?.name===b.title){
+        const box=bench.equipment;
+        Object.assign(b.style,{left:(w/2+px*(box.left-3.75))+"px",top:edge(box.top,box.depth)+"px",
+          width:px*(box.right-box.left)+"px",height:(edge(box.bottom,box.depth)-edge(box.top,box.depth))+"px"});
       }else if(i>=labBenches.parts.length){
         const drawer=bench.drawers[i-labBenches.parts.length];
         const y=r=>edge(.8-.176*r,.73);
@@ -138,6 +212,7 @@ const spaceFrame = (() => {
   }
   function benchLayer(key){
     if(isGone(key))return false;
+    if(strip)return strip.members.has(key);
     if(bench.members)return bench.members.includes(key);
     return key===bench.key || (bench.cols===3 && /^작업 책상 3/.test(key));
   }
@@ -154,6 +229,10 @@ const spaceFrame = (() => {
     const face=isLab&&labBenches.faceFor(key,side);
     if(sink){
       focus=[face.x+o.x,6.81+o.y,1.52];yaw=Math.PI;pitch=-.44;fov=70;
+      return;
+    }
+    if(face?.equipment&&part===face.equipment.name){
+      focus=[face.x+o.x+1.49,4.56+o.y,1.34];yaw=-Math.PI/2;pitch=-.14;fov=72;
       return;
     }
     if(face?.dir){
@@ -209,17 +288,19 @@ const spaceFrame = (() => {
     settings(false);
     const mesh=isLab?labBenches.parent(key):key;
     const o = items.get(mesh);
-    if(o){opt.equip=true;$("equip").checked=true}
+    if(o||(!isLab&&stop===52&&type==="plan")){opt.equip=true;$("equip").checked=true}
     if(!isLab && mode==="inside" && type!=="inside") {
       // Exiting a walk uses the room selected in the sidebar, even across buildings.
       walkReset();
       mode="orbit";
     }
-    const roomZone=!isLab&&type==="plan"&&[52,53].includes(stop)?1:stopZone(stop);
+    const roomZone=stopZone(stop);
+    if(!isLab&&!roomZone)exterior=houseZones.sectionFor(stop).building;
     if(!isLab && type!=="inside" && roomZone!==zone)showZone(roomZone,type==="bench"?"plan":type);
     if(!isLab && type!=="inside" && roomZone)opt.shell=false;
     chosen = stop;
     bench=type==="bench"?(isLab?labBenches.faceFor(key,side):houseZones.byKey.get(key)?.front):null;
+    strip=!isLab&&bench?houseZones.shelfStrip(key,k=>items.has(k)&&!isGone(k)):null;
     part=section||"";
     if(!bench&&type==="bench")type="orbit";
     highlighted="";
@@ -237,6 +318,7 @@ const spaceFrame = (() => {
       const box=!isLab&&mode==="plan"&&houseZones.rooms[stop];
       if(box){
         const [x,y,X,Y]=box,w=view.clientWidth,h=view.clientHeight;
+        if(roomZone===0){horizontal=false;yaw=0}
         focus=[(x+X)/2,(y+Y)/2,0];
         const width=horizontal?Y-y:X-x,height=horizontal?X-x:Y-y;
         scale=lim(camera(w,h).height/Math.max(height*1.46,width*1.2*h/w),1,16);
@@ -247,23 +329,31 @@ const spaceFrame = (() => {
     }
     render();
   }
-  function overview(z=1,type="orbit") {
+  let exterior=1;
+  function overview(z=1,type="orbit",building=exterior) {
     if(!ready)return;
     chosen=null;
     markObject("");
     settings(false);
     bench=null;
+    strip=null;
     if(isLab)jump(type,0);
     else {
       walkReset();
       mode="orbit";
+      exterior=building;
       showZone(z,type);
+      if(z===0){
+        focus[0]=exterior===2?13.2:3.9;
+        scale=1.15;
+        render();
+      }
     }
   }
   const areas=isLab?[]:houseZones.zones.map(area=>{
     const b=document.createElement("button");
     b.type="button";b.className="plan-area";b.hidden=true;
-    b.title=houseZones.label(area.key);
+    b.title=houseZones.shelfName(area.key)||houseZones.label(area.key);
     b.setAttribute("aria-label",b.title);
     b.onclick=()=>send({key:area.key,stop:area.stop});
     $("mapNames").append(b);
@@ -273,7 +363,9 @@ const spaceFrame = (() => {
     const point=p=>[(1+dot(cam.x,p)+cam.x[3])*w/2,(1-dot(cam.y,p)-cam.y[3])*h/2];
     for(const {key,box,el,area,stop} of areas){
       el.hidden=true;
-      if(mode!=="plan"||zone!==1||!opt.equip||!$("showNames").checked)continue;
+      if(mode!=="plan"||!opt.equip||!$("showNames").checked)continue;
+      const section=houseZones.sectionFor(stop);
+      if(section.zone!==zone||(!zone&&section.building!==exterior))continue;
       const o=items.get(key);
       if(!o||o.del)continue;
       const [x,y,X,Y]=box,[l,t]=point([x+o.x,y+o.y,0]),[r,b]=point([X+o.x,Y+o.y,0]);
@@ -281,7 +373,9 @@ const spaceFrame = (() => {
       if(Math.max(l,r)<0||Math.min(l,r)>w||Math.max(t,b)<0||Math.min(t,b)>h)continue;
       if(chosen!=null&&scale>2&&stop!==chosen)continue;
       el.hidden=false;
-      const n=scale>1.2 && Math.min(width,height)>=(chosen===stop?10:24)?String(area):"";
+      const shelf=stop===52&&chosen===52&&width>=48;
+      const n=shelf?houseZones.label(key).split(" · ").at(-1):scale>1.2 && Math.min(width,height)>=(chosen===stop?10:24)?String(area):"";
+      el.classList.toggle("rack-name",shelf);
       if(el.textContent!==n)el.textContent=n;
       el.setAttribute("aria-pressed",String(key===highlighted));
       Object.assign(el.style,{left:Math.min(l,r)+"px",top:Math.min(t,b)+"px",width:width+"px",height:height+"px"});
@@ -353,9 +447,10 @@ const spaceFrame = (() => {
     if(!label.hidden)project(label,position(o),true);
     for(const r of rooms) {
       r.el.hidden=true;
-      if(!isLab&&mode==="plan"&&scale>2&&zone===1&&houseZones.rooms[chosen])continue;
-      if(!showNames||r.zone!==currentZone()&&!(!isLab&&mode==="plan"&&zone===1&&[52,53].includes(r.stop)))continue;
-      const annex=!isLab&&zone===1&&mode==="plan"&&scale<1.6&&[52,53].includes(r.stop);
+      if(!isLab&&zone===0&&houseZones.sectionFor(r.stop).building!==exterior)continue;
+      if(!isLab&&mode==="plan"&&scale>2&&houseZones.rooms[chosen])continue;
+      if(!showNames||r.zone!==currentZone())continue;
+      const annex=!isLab&&zone===0&&mode==="plan"&&scale<1.6&&[49,52,53].includes(r.stop);
       const side=annex&&!horizontal?(r.stop===53?1.5:-1.5):
         !isLab&&zone===1&&!horizontal&&scale<=1.2&&w<600?Math.sign(r.x-3.9):0;
       project(r.el,[r.x,r.y,mode==="plan"?0:r.zone===0?2.35:.84],!o&&chosen===r.stop,side,annex);
@@ -379,11 +474,7 @@ const spaceFrame = (() => {
     const key=rayHit(camera(r.width,r.height),r.width,r.height,e.clientX-r.left,e.clientY-r.top,hit);
     const offset=items.get(key);
     if(offset){hit.x-=offset.x;hit.y-=offset.y;hit.z-=offset.z}
-    if(isLab&&hit.y>5.26&&labBenches.sink(key)){
-      send({key:labBenches.sink(key),stop:0});
-      return;
-    }
-    const area=!isLab&&houseZones.hitLocation(key,hit);
+    const area=(isLab?labBenches:houseZones).hitLocation(key,hit);
     if(area){send(area);return}
     const face=isLab&&labBenches.faces.find(f=>f.key===(atlasLayout.sources.get(key)||key)&&(hit.x-f.x)*f.dir>=0);
     if(key){
@@ -433,7 +524,7 @@ const spaceFrame = (() => {
     await boot();
     const equipment=layout(window.frameElement?.atlasLayout||[]);
     const places = rooms.map(({name,stop,zone})=>({name,stop,zone}));
-    if(!isLab)places.push({name:"야외 통로",stop:8,zone:0});
+    if(!isLab)for(const stop of [8,12])places.push({name:"야외 통로",stop,zone:0});
     send({init:true,flat,equipment,places,photos:photos.map(p=>p && new URL(p,location.href).href)});
   }
   function resetView(){
@@ -448,7 +539,10 @@ const spaceFrame = (() => {
     return key==="실험실 철제 건조대"&&/^냉동고 [12]$/.test(targetMesh)&&cameraStart&&
       Math.hypot(focus[0]-cameraStart[0],focus[1]-cameraStart[1])<.16;
   }
-  return {paint, start, overview, select, visit, command, benchCamera, benchLayer, resetView, reframe, occludesFront,
+  function porchPlan(){
+    return mode==="plan"&&chosen===52&&!targetMesh;
+  }
+  return {paint, start, overview, select, visit, command, benchCamera, benchLayer, resetView, reframe, occludesFront,porchPlan,
     layout,preview:atlasLayout.preview,offsets:atlasLayout.offsets};
 })();
 window.walkViewer=spaceFrame;

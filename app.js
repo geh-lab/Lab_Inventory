@@ -54,6 +54,7 @@ let settingsRaw = { locations: {}, hiddenLocations: {}, categories: {}, hiddenCa
 let customCategories = new Set(DEFAULT_CATEGORIES);
 let currentUser = null;
 let sessionProvider = null;
+let memberGrant=null,pendingMember=null,memberCheck=null,memberTimer=null;
 let editingItem = null;
 let editingLocationId = null;
 let tempImageData = null;
@@ -89,6 +90,12 @@ const fb = {};
 const els = {
   entry: document.getElementById("entry"),
   entryGoogle: document.getElementById("entryGoogle"),
+  entryMember: document.getElementById("entryMember"),
+  memberForm: document.getElementById("memberForm"),
+  sendCode: document.getElementById("sendCode"),
+  checkCode: document.getElementById("checkCode"),
+  codeFields: document.getElementById("codeFields"),
+  loginCode: document.getElementById("loginCode"),
   entryGuest: document.getElementById("entryGuest"),
   guestForm: document.getElementById("guestForm"),
   guestId: document.getElementById("guestId"),
@@ -126,7 +133,9 @@ const els = {
   itemModal: document.getElementById("itemModal"),
   itemModalTitle: document.getElementById("itemModalTitle"),
   itemNameInput: document.getElementById("itemNameInput"),
+  itemAreaSelect: document.getElementById("itemAreaSelect"),
   itemLocationSelect: document.getElementById("itemLocationSelect"),
+  zoneTarget: document.getElementById("zoneTarget"),
   itemDetailLocationInput: document.getElementById("itemDetailLocationInput"),
   itemQtyInput: document.getElementById("itemQtyInput"),
   projectSegmented: document.getElementById("projectSegmented"),
@@ -214,6 +223,28 @@ const SVG = {
 function init() {
   applyTheme();
   hydrateIcons(els.entry);
+  const roles=document.getElementById("entryRoles");
+  roles.addEventListener("click",event=>{
+    const role=event.target.closest("[data-role]")?.dataset.role;
+    if(!role||activeOperations.has("auth"))return;
+    for(const b of roles.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.role===role));
+    els.entryGoogle.hidden=role!=="admin";
+    els.memberForm.hidden=role!=="member";
+    els.guestForm.hidden=document.getElementById("guestHelp").hidden=role!=="guest";
+    els.guestPassword.value="";
+    if(firebaseReady)els.entryStatus.textContent="";
+  });
+  els.memberForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    if(document.activeElement===els.loginCode)return submitEmail(true);
+    if(document.activeElement===document.getElementById("memberEmail"))return submitEmail(false);
+    const info=readMemberFields();
+    delete info.email;
+    if(!info.family||!info.given)return entryStatus("성과 이름을 모두 입력해 주세요.");
+    enterAtlas(false,info);
+  });
+  els.sendCode.addEventListener("click",()=>submitEmail(false));
+  els.checkCode.addEventListener("click",()=>submitEmail(true));
   els.entryGoogle.addEventListener("click", () => enterAtlas(false));
   els.guestForm.addEventListener("submit", event => {
     event.preventDefault();
@@ -225,7 +256,9 @@ function init() {
 
 function entryStatus(message = "", busy = false, retry = false) {
   els.entryStatus.textContent = message;
-  els.entryGoogle.disabled = els.entryGuest.disabled = busy || retry;
+  els.entryMember.disabled = els.entryGoogle.disabled = els.entryGuest.disabled = busy || retry;
+  els.sendCode.disabled=els.checkCode.disabled=busy||retry;
+  for(const field of els.memberForm.querySelectorAll("input"))field.disabled=busy||retry;
   els.guestId.disabled = els.guestPassword.disabled = busy || retry;
   els.entryRetry.hidden = !retry;
 }
@@ -234,7 +267,6 @@ function openWorkspace() {
   els.entry.hidden = true;
   els.atlasApp.hidden = false;
   setView("map");
-  populateLocationSelect();
   bindEvents();
   spaces.init();
   inventoryAssistant.init();
@@ -320,20 +352,13 @@ function bindEvents() {
   });
   els.saveItemBtn.addEventListener("click", saveItem);
   document.getElementById("existingItem").addEventListener("change",e=>useExistingItem(e.target.value));
-  document.getElementById("zoneTarget").addEventListener("change",e=>{
-    const option=e.target.selectedOptions[0];
-    if(!option?.dataset.location)return;
-    els.itemLocationSelect.value=option.dataset.location;
-    els.itemDetailLocationInput.value=option.value;
-  });
-  els.itemLocationSelect.addEventListener("change",()=>{
-    els.itemDetailLocationInput.value="";
-    document.getElementById("zoneTarget").value="";
-  });
-  els.itemDetailLocationInput.addEventListener("input",()=>{document.getElementById("zoneTarget").value=""});
+  els.itemAreaSelect.addEventListener("change",()=>renderItemPlaces());
+  els.itemLocationSelect.addEventListener("change",()=>renderItemZones());
+  els.zoneTarget.addEventListener("change",updatePositionNote);
+  els.itemDetailLocationInput.addEventListener("input",updatePositionNote);
   document.getElementById("moveItemBtn").addEventListener("click",()=>{
-    if(!editingItem||!canEdit())return;
-    document.getElementById("zoneTarget").focus();
+    if(!editingItem||!canChangeItems())return;
+    els.itemAreaSelect.focus();
     els.saveItemBtn.textContent="이동 저장";
     document.getElementById("itemModalDescription").textContent="이동할 구역 또는 보관 장소를 선택한 후 저장해 주세요. 현재 위치: "+editingItem.address;
   });
@@ -513,6 +538,7 @@ async function initFirebase() {
     fb.remove = databaseModule.remove;
     fb.update = databaseModule.update;
     fb.signInWithPopup = authModule.signInWithPopup;
+    fb.signInWithCustomToken = authModule.signInWithCustomToken;
     fb.signInWithEmailAndPassword = authModule.signInWithEmailAndPassword;
     fb.setPersistence = authModule.setPersistence;
     fb.browserSessionPersistence = authModule.browserSessionPersistence;
@@ -573,8 +599,76 @@ function watchConnection() {
 }
 
 function isVerifiedGoogleUser(user) {
-  return user?.email === ADMIN_EMAIL && !user.isAnonymous && user.emailVerified === true &&
+  return user?.email === ADMIN_EMAIL && verifiedGoogle(user);
+}
+
+function verifiedGoogle(user) {
+  return !!user?.email && !user.isAnonymous && user.emailVerified === true &&
     user.providerData?.some(provider => provider.providerId === "google.com") === true;
+}
+
+const memberMessages={
+  linked:"이미 다른 Google 계정과 연결된 이름입니다. 등록한 계정으로 로그인하거나 관리자에게 문의해 주세요.",
+  mismatch:"GEH Lab 현재 구성원 명단과 일치하지 않습니다. 입력한 이름과 로그인 계정을 확인해 주세요.",
+  renew:"인증 기간이 끝났습니다. 일반 로그인에서 정보를 다시 입력해 주세요.",
+  changed:"다른 곳에서 변경된 물품입니다. 창을 닫고 최신 내용을 확인해 주세요.",
+  location:"현재 사용할 수 없는 보관 장소입니다. 위치를 다시 선택해 주세요.",
+  invalid:"물품명, 수량과 사진을 확인해 주세요.",
+  unavailable:"지금은 GEH Lab 구성원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
+};
+async function memberRequest(user,body){
+  const token=await user.getIdToken();
+  const response=await fetch("/api/member",{method:"POST",cache:"no-store",redirect:"error",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify(body),signal:AbortSignal.timeout(18000)});
+  const result=await response.json();
+  if(!response.ok)throw Object.assign(new Error("member"),{reason:result.error,status:response.status});
+  return result;
+}
+async function memberAccess(user,entry){
+  const result=await memberRequest(user,{action:"access",entry:entry||undefined});
+  if(!result.name||!Number.isFinite(result.until)||!Number.isFinite(result.expires)||result.until<=Date.now())throw Error("invalid grant");
+  return {...result,uid:user.uid};
+}
+function canChangeItems(){
+  return canEdit()||!!(memberGrant&&["custom","google.com"].includes(sessionProvider)&&memberGrant.uid===currentUser?.uid&&
+    Math.min(memberGrant.until,memberGrant.expires)>Date.now());
+}
+
+function scheduleMemberCheck(){
+  clearTimeout(memberTimer);
+  if(memberGrant)memberTimer=setTimeout(recheckMember,Math.max(0,memberGrant.until-Date.now()+50));
+}
+async function lockMember(){
+  memberGrant=null;
+  clearTimeout(memberTimer);
+  els.atlasApp.hidden=true;
+  els.entry.hidden=false;
+  entryStatus("일반 구성원 인증이 만료되었거나 명단을 확인할 수 없습니다. 다시 로그인해 주세요.",true);
+  try{await fb.signOut(auth)}catch{location.reload()}
+}
+async function recheckMember(){
+  if(!memberGrant||!currentUser)return false;
+  if(canChangeItems())return true;
+  if(memberCheck)return memberCheck;
+  const user=currentUser;
+  els.atlasApp.inert=true;
+  memberCheck=(async()=>{
+    try{
+      const grant=await memberAccess(user);
+      if(currentUser!==user)return false;
+      memberGrant=grant;
+      scheduleMemberCheck();
+      return true;
+    }catch{
+      if(currentUser===user)await lockMember();
+      return false;
+    }finally{
+      els.atlasApp.inert=false;
+      memberCheck=null;
+    }
+  })();
+  return memberCheck;
 }
 
 function watchAuth() {
@@ -586,6 +680,8 @@ function watchAuth() {
       // Drop all listeners, form drafts, search results and the 3D iframe on session change.
       currentUser = null;
       sessionProvider = null;
+      memberGrant=pendingMember=null;
+      clearTimeout(memberTimer);
       els.atlasApp.hidden = true;
       els.entry.hidden = false;
       entryStatus("로그인 화면으로 돌아갑니다…", true);
@@ -609,11 +705,20 @@ function watchAuth() {
     }
     if (attempt !== generation) return;
     // A linked Google provider alone does not identify the current sign-in method.
-    const admin = method === "google.com" && isVerifiedGoogleUser(user);
+    let grant=null;
+    const info=pendingMember;
+    pendingMember=null;
+    const admin = method === "google.com" && !info && isVerifiedGoogleUser(user);
     const guest = method === "password" && user.uid === GUEST_UID;
-    if (!admin && !guest) {
+    if((method==="custom"||method==="google.com"&&!isVerifiedGoogleUser(user)&&verifiedGoogle(user))&&typeof user.getIdToken==="function"){
+      entryStatus("GEH Lab 현재 구성원 명단을 확인하고 있습니다…",true);
+      try{grant=await memberAccess(user,info)}
+      catch(error){refusal=memberMessages[error.reason]||memberMessages.unavailable}
+      if(attempt!==generation)return;
+    }
+    if (!admin && !guest && !grant) {
       refusal ||= method === "google.com"
-        ? "지정된 관리자 Google 계정으로만 로그인할 수 있습니다."
+        ? "로그인 유형과 Google 계정을 확인해 주세요."
         : "허용되지 않은 계정입니다. 다시 로그인해 주세요.";
       try {
         await fb.signOut(auth);
@@ -623,9 +728,18 @@ function watchAuth() {
       return;
     }
     sessionProvider = method;
+    memberGrant=grant;
     currentUser = user;
     els.guestPassword.value = "";
     openWorkspace();
+    if(grant){
+      if(codeTimer)clearInterval(codeTimer);
+      els.memberForm.reset?.();
+      scheduleMemberCheck();
+      window.addEventListener("focus",recheckMember);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)recheckMember()});
+      showToast(grant.name+"님, 환영합니다. GEH Lab 구성원 정보가 일치합니다.","success");
+    }
   });
 }
 
@@ -660,8 +774,8 @@ function watchSettings() {
     };
     settingsLoaded = true;
     invalidateCaches();
-    rebuildCategorySet();
     spaces.syncSettings();
+    rebuildCategorySet();
     renderAll();
     updateConnectionUI();
   }, (error) => {
@@ -672,7 +786,57 @@ function watchSettings() {
   });
 }
 
-async function enterAtlas(guest) {
+let codeTimer;
+function readMemberFields(){
+  const data=new FormData(els.memberForm);
+  return Object.fromEntries(["family","given","email"].map(k=>[k,data.get(k)?.trim()||""]));
+}
+async function submitEmail(check){
+  if(!firebaseReady||currentUser||activeOperations.has("auth"))return;
+  if(location.protocol!=="https:"&&!["localhost","127.0.0.1","[::1]"].includes(location.hostname))return entryStatus("보안 연결이 필요합니다.");
+  const entry=readMemberFields();
+  if(!entry.family||!entry.given||!entry.email||!document.getElementById("memberEmail").checkValidity())
+    return entryStatus("성과 이름, GEH Lab에 등록된 이메일을 입력해 주세요.");
+  const code=els.loginCode.value.trim();
+  if(check&&!/^\d{6}$/.test(code))return entryStatus("인증번호 6자리를 입력해 주세요.");
+  activeOperations.add("auth");
+  const started=Date.now();
+  entryStatus(check?"인증번호를 확인하고 있습니다…":"인증번호를 보내고 있습니다…",true);
+  try{
+    const response=await fetch("/api/member?mode=email",{method:"POST",redirect:"error",cache:"no-store",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(check?{...entry,code}:entry),
+      signal:AbortSignal.timeout(22000)});
+    const result=await response.json();
+    if(!response.ok){
+      if(result.error==="code")return entryStatus("인증번호가 틀리거나 만료되었습니다. 다시 확인해 주세요.");
+      throw Error("mail");
+    }
+    if(check){
+      pendingMember=entry;
+      await fb.signInWithCustomToken(auth,result.token);
+      return;
+    }
+    els.codeFields.hidden=false;
+    els.loginCode.value="";
+    entryStatus("명단과 일치하면 메일이 발송됩니다. 2분 안에 입력하세요. 재발송은 1분 뒤 가능합니다.");
+    const end=started+result.seconds*1000;
+    if(codeTimer)clearInterval(codeTimer);
+    const tick=()=>{
+      const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+      document.getElementById("codeTimer").textContent=left?Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"만료 · 다시 받아 주세요";
+      els.sendCode.disabled=left>60||activeOperations.has("auth");
+      if(!left)clearInterval(codeTimer);
+    };
+    codeTimer=setInterval(tick,1000);
+    tick();
+    els.loginCode.focus();
+  }catch{
+    pendingMember=null;
+    entryStatus("이메일 인증을 사용할 수 없습니다. Google 로그인으로 다시 시도해 주세요.");
+  }finally{activeOperations.delete("auth")}
+}
+
+async function enterAtlas(guest,info=null) {
   if (!firebaseReady || currentUser || activeOperations.has("auth")) return;
   if (location.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
     entryStatus("보안 연결(HTTPS)로 접속한 뒤 로그인해 주세요.");
@@ -687,22 +851,25 @@ async function enterAtlas(guest) {
     return;
   }
   activeOperations.add("auth");
+  pendingMember=info;
   entryStatus(guest ? "게스트로 로그인하고 있습니다…" : "Google 창에서 계정을 선택해 주세요.", true);
   try {
     if (guest) {
       await fb.setPersistence(auth, fb.browserSessionPersistence);
       await fb.signInWithEmailAndPassword(auth, id + "@geh-atlas.vercel.app", password);
     } else {
+      provider.setCustomParameters?.(info?{prompt:"select_account"}:{prompt:"select_account",login_hint:ADMIN_EMAIL});
       await fb.signInWithPopup(auth, provider);
     }
     // Only the Firebase auth observer can open the workspace.
   } catch (error) {
+    pendingMember=null;
     const disabled = ["auth/operation-not-allowed", "auth/admin-restricted-operation"].includes(error?.code);
     const message = disabled
       ? (guest ? "게스트 로그인을 사용하려면 Firebase에서 이메일/비밀번호 로그인을 켜 주세요." : "Firebase에서 Google 로그인을 켜 주세요.")
       : friendlyFirebaseError(error, "로그인에 실패했습니다. 다시 시도해 주세요.");
     entryStatus(error?.code === "auth/popup-closed-by-user" ? "Google 로그인을 취소했습니다." : message);
-    (guest ? els.guestPassword : els.entryGoogle).focus();
+    (guest ? els.guestPassword : info ? els.entryMember : els.entryGoogle).focus();
   } finally {
     activeOperations.delete("auth");
   }
@@ -710,7 +877,7 @@ async function enterAtlas(guest) {
 
 async function handleAuthClick() {
   if (!currentUser || activeOperations.has("auth")) return;
-  const question = sessionProvider === "password" ? "게스트 이용을 종료하고 로그인 화면으로 돌아갈까요?" : "현재 Google 계정에서 로그아웃하시겠습니까?";
+  const question = sessionProvider === "password" ? "게스트 이용을 종료하고 로그인 화면으로 돌아갈까요?" : "현재 계정에서 로그아웃하시겠습니까?";
   if (!await showDialog("로그아웃", question)) return;
   activeOperations.add("auth");
   els.authBtn.disabled = true;
@@ -736,6 +903,7 @@ function updateAuthUI() {
   const editable = canEdit();
   document.body.classList.toggle("editor-mode", editable);
   document.body.classList.toggle("admin-mode", editable);
+  document.body.classList.toggle("member-mode", !!memberGrant);
   if (els.itemModal?.classList.contains("open") || els.locationModal?.classList.contains("open")) {
     updateFormAccess();
   }
@@ -748,12 +916,12 @@ function updateAuthUI() {
     els.authAvatar.textContent = "G";
   } else if (currentUser) {
     els.authBtnText.textContent = "로그아웃";
-    els.authMiniTitle.textContent = currentUser.displayName || currentUser.email || "Google 사용자";
-    els.authMiniSub.textContent = editable ? "관리자 · 편집 가능" : "읽기 전용 · 관리자 아님";
+    els.authMiniTitle.textContent = memberGrant?.name || currentUser.displayName || currentUser.email || "Google 사용자";
+    els.authMiniSub.textContent = editable ? "관리자 · 편집 가능" : memberGrant?"일반 구성원 · 물품 편집":"읽기 전용";
     if (currentUser.photoURL) {
       els.authAvatar.innerHTML = `<img src="${escapeAttr(currentUser.photoURL)}" alt="Google profile" />`;
     } else {
-      els.authAvatar.textContent = initials(currentUser.displayName || currentUser.email || "G");
+      els.authAvatar.textContent = initials(memberGrant?.name || currentUser.displayName || currentUser.email || "G");
     }
   } else {
     els.authBtnText.textContent = firebaseError && !firebaseReady ? "연결 확인" : "Google 로그인";
@@ -761,7 +929,7 @@ function updateAuthUI() {
     els.authMiniSub.textContent = firebaseError && !firebaseReady ? "설정/로컬 서버 확인" : "관리자 계정으로 편집";
     els.authAvatar.textContent = firebaseError && !firebaseReady ? "!" : "G";
   }
-  els.authBtn.setAttribute("aria-label", guest ? "게스트 종료" : `${editable ? "관리자" : "읽기 전용"} 계정 로그아웃`);
+  els.authBtn.setAttribute("aria-label", guest ? "게스트 종료" : `${editable ? "관리자" : "일반 구성원"} 계정 로그아웃`);
 }
 
 function setView(view, options = {}) {
@@ -803,7 +971,7 @@ function renderAll() {
     cancelAnimationFrame(renderFrame);
     renderFrame = null;
   }
-  populateLocationSelect();
+  if (els.itemModal.classList.contains("open")) populateLocationSelect();
   renderFilters();
   renderDashboard();
   if (state.view === "items") renderItems();
@@ -871,14 +1039,13 @@ function normalizeItem(id, sourcePath, raw) {
   // A display address may span several Firebase buckets. Never write its
   // virtual ID back into a location or use it as the item's storage path.
   const cabinet = labBenches.cabinetFor(item);
-  item.place = cabinet ? cabinetPlace(cabinet.key) : location;
+  const spot = spaces.retired(location) ? null : spaces.resolve(item);
+  item.place = cabinet ? cabinetPlace(cabinet.key) : spot ? spaces.mapPlace(spot) : location;
   item.placeId = item.place.id;
-  const greenhouse = location.type==="greenhouse" || houseZones.explicit(item);
-  const spot = greenhouse ? houseZones.match(item) : labBenches.match(item);
-  const numbered=greenhouse && houseZones.numbered(item.loc);
-  item.placeDetail = cabinet ? cabinet.side : spot ? spaces.addressTitle(spot,greenhouse?"greenhouse":"laboratory") :
-    numbered?.name || String(item.loc).replace(/(구역\s*\d+)\s*\([^()]*\)\s*$/,"$1");
-  item.address = [item.place.label, item.placeDetail].filter(Boolean).join(" · ");
+  item.placeDetail = cabinet ? cabinet.side : spot?.key ? spaces.addressTitle(spot,spot.scope) :
+    spot?.name || String(item.loc).replace(/(구역\s*\d+)\s*\([^()]*\)\s*$/,"$1");
+  item.section = item.place.mapAddress ? spot.part || "" : item.placeDetail;
+  item.address = [item.place.label, item.section].filter(Boolean).join(" · ");
   item.searchText = createItemSearchText(item);
   return item;
 }
@@ -1441,7 +1608,8 @@ function getLocationsWithCounts(items) {
 
 function miniZone(location, count, total) {
   const share = total ? 100 * count / total : 0;
-  const target = location.key ? `data-place-match="lab" data-address="${escapeAttr(location.key)}"` :
+  const target = location.mapAddress ? `data-place-match="${location.locationId}" data-address="${escapeAttr(location.mapAddress)}"` :
+    location.key ? `data-place-match="lab" data-address="${escapeAttr(location.key)}"` :
     `${spaces.retired(location) ? "data-location-filter" : "data-map-location"}="${escapeAttr(location.id)}"`;
   return `<button class="distribution" type="button" ${target}>
     <span class="distribution-name">${icon(location.icon)}${escapeHtml(location.label)}</span>
@@ -1493,7 +1661,7 @@ function itemCard(item) {
   return `<button class="inventory-row item-card ${recentItemRef === item.refKey ? "is-recent" : ""}" type="button" data-item-ref="${escapeAttr(item.refKey)}">
     <span class="stock-pic">${media}</span>
     <span class="stock-name"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.categories.join(" · ") || "미분류")}</small></span>
-    <span class="stock-place"><strong>${location}</strong><small>${escapeHtml(item.placeDetail || (item.place.key ? "실험실" : "세부 위치 미지정"))}</small></span>
+    <span class="stock-place"><strong>${location}</strong><small>${escapeHtml(item.section || (item.place.key ? "실험실" : item.place.mapAddress ? "" : "세부 위치 미지정"))}</small></span>
     <span class="stock-project">${icon(project.icon)}${escapeHtml(project.label)}</span>
     <strong class="stock-qty">${item.qty.toLocaleString()}개</strong>
     ${icon("next")}
@@ -1559,7 +1727,7 @@ function renderAdminPanel() {
   const statusTitle = firebaseIssue ? "Firebase 연결 실패" : editable ? "관리자 모드" : loggedIn ? "읽기 전용 계정" : "로그인 필요";
   const statusDesc = firebaseIssue
     ? "화면 전환과 테마 변경은 사용할 수 있지만, Google 로그인과 Firebase 저장은 연결 복구 후 가능합니다."
-    : "지정된 관리자만 물품과 3D 배치를 관리할 수 있습니다. 게스트는 조회만 가능합니다.";
+    : "일반 구성원은 물품만 추가·수정·이동할 수 있습니다. 삭제와 가구 배치는 관리자만 가능합니다.";
 
   const itemsByLocation = items.reduce((acc, item) => {
     if (!acc.has(item.locationId)) acc.set(item.locationId, []);
@@ -1982,7 +2150,7 @@ function normalizeLocationKey(label) {
 }
 
 function useExistingItem(refKey) {
-  if (!canEdit() || editingItem || itemReview) return;
+  if (!canChangeItems() || editingItem || itemReview) return;
   const source = refKey ? findItemByRef(refKey) : null;
   if (refKey && !source) {
     showToast("원본이 변경되었습니다. 추가 화면을 다시 열어 주세요.", "warning");
@@ -1995,10 +2163,8 @@ function useExistingItem(refKey) {
   els.itemNameInput.value=source?.name||"";
   els.itemUsageInput.value=source?.usage||"";
   els.itemQtyInput.value=1;
-  if(source&&!els.itemLocationSelect.value&&!spaces.retired(source.location)){
-    els.itemLocationSelect.value=source.place.key?"lab":source.locationId;
-    els.itemDetailLocationInput.value=source.place.key?source.address:source.loc;
-  }
+  if(source&&!els.itemAreaSelect.value&&!spaces.retired(source.location))
+    setItemPosition(source.locationId,source.loc,source);
   document.getElementById("itemPhotoNote").hidden=!!source;
   document.getElementById("itemModalDescription").textContent=source?"추가할 수량과 위치를 확인해 주세요. 원본은 변경되지 않습니다.":"사진을 선택하고 이름과 보관 장소를 확인해 주세요.";
   renderProjectOptions(normalizeProject(source?.project));
@@ -2008,26 +2174,20 @@ function useExistingItem(refKey) {
 }
 
 function openItemModal(item = null, preset = {}) {
-  if (!item && !canEdit()) {
-    showDialog("관리자 로그인 필요", "물품을 등록하려면 관리자 Google 계정으로 로그인해주세요.", { alertOnly: true });
+  if (!item && !canChangeItems()) {
+    showDialog("로그인 필요", "일반 구성원 또는 관리자 계정으로 로그인해 주세요.", { alertOnly: true });
     return;
   }
 
   editingItem = item;
   itemReview = preset.review || null;
   copySource=null;
-  const canCopy=canEdit()&&!item&&!itemReview;
+  const canCopy=canChangeItems()&&!item&&!itemReview;
   document.getElementById("copySource").hidden=!canCopy;
   if(canCopy)document.getElementById("existingItem").innerHTML='<option value="">새 물품 등록</option><optgroup label="기존 물품 복사 추가">'+
     getItems().map(i=>`<option value="${escapeAttr(i.refKey)}">${escapeHtml(i.name)} · ${escapeHtml(i.address)} (${i.qty}개)</option>`).join("")+'</optgroup>';
-  document.getElementById("moveItemBtn").hidden=!item||!canEdit();
-  document.getElementById("quickTarget").hidden=!canEdit();
+  document.getElementById("moveItemBtn").hidden=!item||!canChangeItems();
   els.saveItemBtn.textContent=item?"저장":"추가";
-  if(canEdit()){
-    const options=spaces.targets();
-    document.getElementById("zoneTarget").innerHTML='<option value="">구역·서랍 선택 또는 아래에서 직접 입력</option>'+
-      options.map(({id,address,title})=>`<option value="${escapeAttr(address)}" data-location="${escapeAttr(id)}">${escapeHtml(title)}</option>`).join("");
-  }
   itemPhoto = { pending: false, uploaded: false };
   tempImageData = item?.img || null;
   document.getElementById("itemPhotoNote").hidden = !!item;
@@ -2037,41 +2197,124 @@ function openItemModal(item = null, preset = {}) {
     : item ? "현재 위치: " + item.address : "사진을 선택하고 이름과 보관 장소를 확인해 주세요.";
   els.itemImageUrlInput.value = tempImageData && !String(tempImageData).startsWith("data:") ? tempImageData : "";
   els.itemModalTitle.textContent = item ? "물품 상세" : "새 물품 등록";
-  els.deleteItemBtn.hidden = !item;
+  els.deleteItemBtn.hidden = !item||!canEdit();
   document.getElementById("locateItem").hidden = !item || spaces.retired(item.location);
 
   populateLocationSelect();
   renderProjectOptions(normalizeProject(item?.project));
   renderCategoryChecklist(new Set(item ? item.categories : [CATEGORY_NONE]));
 
-  const cabinet = item?.place.key;
   els.itemNameInput.value = preset.name ?? item?.name ?? "";
-  els.itemLocationSelect.value = preset.locationId ?? (cabinet ? "lab" : item?.locationId) ?? "";
-  els.itemDetailLocationInput.value = preset.detail ?? (cabinet ? item.address : item?.loc) ?? "";
+  setItemPosition(preset.locationId ?? item?.locationId, preset.detail ?? item?.loc, item);
   els.itemQtyInput.value = preset.qty ?? item?.qty ?? 1;
   els.itemUsageInput.value = item?.usage || "";
   els.customCategoryInput.value = "";
   renderImagePreview(tempImageData);
   updateFormAccess();
-  const initialFocus = canEdit() ? (item ? els.itemNameInput : canCopy?document.getElementById("existingItem"):els.imagePickBtn) : els.itemModal.querySelector("[data-close-modal]");
+  const initialFocus = canChangeItems() ? (item ? els.itemNameInput : canCopy?document.getElementById("existingItem"):els.imagePickBtn) : els.itemModal.querySelector("[data-close-modal]");
   openModal("itemModal", { initialFocus });
 }
 
+// Keep the 3D choices separate from database bucket IDs and old free-text labels.
+const itemAreas = new Map();
+const areaKey = spot => spot.scope+"/"+spot.stop;
+const option = (key,label) => `<option value="${escapeAttr(key)}">${escapeHtml(label)}</option>`;
+const selectedPlace = () => itemAreas.get(els.itemAreaSelect.value)?.places.get(els.itemLocationSelect.value);
+
 function populateLocationSelect() {
-  if (!els.itemLocationSelect) return;
-  const previousValue = els.itemLocationSelect.value;
-  const grouped = getAllLocationsFromData().filter(l=>!spaces.retired(l) || editingItem?.locationId===l.id).reduce((acc, location) => {
-    const groupLabel = locationMajorValue(location);
-    if (!acc.has(groupLabel)) acc.set(groupLabel, []);
-    acc.get(groupLabel).push(location);
-    return acc;
-  }, new Map());
-  els.itemLocationSelect.innerHTML = '<option value="" disabled>보관 장소 선택</option>' + [...grouped.entries()].map(([group, locations]) => `<optgroup label="${escapeAttr(group)}">
-    ${locations.map((location) => `<option value="${escapeAttr(location.id)}">${escapeHtml(locationOptionLabel(location))}</option>`).join("")}
-  </optgroup>`).join("");
-  if (previousValue && [...els.itemLocationSelect.options].some((option) => option.value === previousValue)) {
-    els.itemLocationSelect.value = previousValue;
+  const area=els.itemAreaSelect.value, place=els.itemLocationSelect.value;
+  const part=els.zoneTarget.value, text=els.itemDetailLocationInput.value;
+  const locations=getAllLocationsFromData().filter(l=>!l.hidden&&!spaces.retired(l));
+  const ids=new Set(locations.map(l=>l.id));
+  itemAreas.clear();
+  for(const t of spaces.targets()){
+    if(!ids.has(t.id))continue;
+    const id=areaKey(t);
+    if(!itemAreas.has(id))itemAreas.set(id,{...spaces.roomInfo(t),places:new Map()});
+    const places=itemAreas.get(id).places;
+    const key=t.base||t.address;
+    if(t.part)places.get(key).parts.set(t.part,t.address);
+    else places.set(key,{...t,label:t.key?spaces.addressTitle(t,t.scope):t.address,parts:new Map()});
   }
+  const manual=new Map();
+  if(editingItem&&!ids.has(editingItem.locationId))locations.push(editingItem.location);
+  for(const l of locations)manual.set(l.id,{id:l.id,label:locationOptionLabel(l),manual:true,parts:new Map()});
+  const groups=new Map();
+  for(const [key,{label,group}] of itemAreas){
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push([key,label]);
+  }
+  const sortByName=(a,b)=>a.localeCompare(b,"ko",{numeric:true});
+  const choices=[...groups].sort(([a],[b])=>sortByName(a,b)).map(([group,rooms])=>{
+    rooms.sort(([,a],[,b])=>sortByName(a,b));
+    return `<optgroup label="${escapeAttr(group)}">${rooms.map(([k,v])=>option(k,v)).join("")}</optgroup>`;
+  });
+  itemAreas.set("manual",{places:manual});
+  els.itemAreaSelect.innerHTML=option("","공간 선택")+choices.join("")+
+    option("manual","기타 장소 · 직접 입력");
+  els.itemAreaSelect.value=itemAreas.has(area)?area:"";
+  renderItemPlaces(place,part,text);
+}
+
+function renderItemPlaces(place="",part="",text=""){
+  const area=itemAreas.get(els.itemAreaSelect.value);
+  document.getElementById("itemAreaGroup").textContent=area?.group?"· "+area.group:"";
+  const entries=[...area?.places||[]];
+  entries.sort((a,b)=>Number(!a[1].parts.size)-Number(!b[1].parts.size)||a[1].label.localeCompare(b[1].label,"ko",{numeric:true}));
+  els.itemLocationSelect.innerHTML=option("","보관 장소 선택")+entries.map(([k,v])=>option(k,v.label)).join("");
+  els.itemLocationSelect.value=area?.places.has(place)?place:!place&&entries.length===1?entries[0][0]:"";
+  renderItemZones(part,text);
+}
+
+function renderItemZones(part="",text=""){
+  const place=selectedPlace(), parts=place?.parts;
+  const choices=[...parts?.keys()||[]];
+  choices.sort((a,b)=>a.localeCompare(b,"ko",{numeric:true}));
+  els.zoneTarget.innerHTML=option("","구역 미지정")+choices.map(p=>option(p,p)).join("");
+  els.zoneTarget.value=parts?.has(part)?part:"";
+  els.itemDetailLocationInput.value=place?.manual?text:"";
+  document.getElementById("itemZoneField").hidden=!choices.length;
+  document.getElementById("itemCustomField").hidden=!place?.manual;
+  document.getElementById("itemPlaceField").classList.toggle("full",!choices.length&&!place?.manual);
+  updatePositionNote();
+}
+
+function setItemPosition(id,detail="",source=null){
+  const spot=id&&spaces.resolve({location:getLocation(id),loc:detail,name:source?.name});
+  const key=spot&&areaKey(spot);
+  const place=key&&[...itemAreas.get(key)?.places||[]].find(([,p])=>
+    p.key===spot.key&&p.side===spot.side);
+  els.itemAreaSelect.value=place?key:id?"manual":"";
+  renderItemPlaces(place?place[0]:id,spot?.part,detail);
+}
+
+function originalPosition(){
+  if(!editingItem)return false;
+  const place=selectedPlace(),spot=spaces.resolve(editingItem);
+  return place&&!place.manual&&spot&&areaKey(spot)===els.itemAreaSelect.value&&place.key===spot.key&&
+    place.side===spot.side&&(spot.part||"")===els.zoneTarget.value;
+}
+
+function updatePositionNote(){
+  const note=document.getElementById("itemLocationNote");
+  const previous=originalPosition()&&editingItem.loc;
+  const place=selectedPlace();
+  note.hidden=!previous||String(previous).replace(/(구역\s*\d+)\s*\([^()]*\)\s*$/,"$1")===(place.parts.get(els.zoneTarget.value)||place.address);
+  note.textContent=note.hidden?"":"기존 위치 기록: "+previous;
+}
+
+function readItemPosition(){
+  const place=selectedPlace();
+  if(!place)return {};
+  if(place.manual)return {locationId:place.id,detail:els.itemDetailLocationInput.value.trim()};
+  if(originalPosition()){
+    if(editingItem.place.key&&els.itemNameInput.value.trim()!==editingItem.name){
+      return {locationId:place.id,detail:labBenches.address(labBenches.cabinetFor(editingItem))};
+    }
+    return {locationId:editingItem.locationId,detail:editingItem.loc};
+  }
+  const part=els.zoneTarget.value;
+  return {locationId:place.id,detail:part?place.parts.get(part):place.address};
 }
 
 function renderProjectOptions(selectedProject) {
@@ -2110,7 +2353,7 @@ function handleProjectSegmentClick(event) {
   if (!input) return;
   event.preventDefault();
   event.stopPropagation();
-  if (!canEdit()) return;
+  if (!canChangeItems()) return;
   // 관리자 전환 직후 기존 disabled 상태가 남아 있어도 선택 가능하도록 즉시 복구합니다.
   input.disabled = false;
   input.checked = true;
@@ -2125,7 +2368,7 @@ function handleCategoryCheckClick(event) {
   if (!input) return;
   event.preventDefault();
   event.stopPropagation();
-  if (!canEdit()) return;
+  if (!canChangeItems()) return;
   // 관리자 전환 직후 기존 disabled 상태가 남아 있어도 선택 가능하도록 즉시 복구합니다.
   input.disabled = false;
   input.checked = !input.checked;
@@ -2153,7 +2396,7 @@ function applyCategorySelectionRule(input) {
 }
 
 function syncItemModalSelectors() {
-  const editable = canEdit();
+  const editable = canChangeItems();
   if (els.projectSegmented) {
     els.projectSegmented.querySelectorAll("label").forEach((label) => {
       const input = label.querySelector("input[type='radio']");
@@ -2187,10 +2430,10 @@ function addCategoryFromInput() {
 }
 
 function updateFormAccess() {
-  const editable = canEdit();
-  els.readOnlyBadge.textContent = editable ? "관리자 편집 가능" : currentUser ? "읽기 전용 · 관리자 아님" : "읽기 전용 · 로그인 필요";
+  const editable = canChangeItems();
+  els.readOnlyBadge.textContent = canEdit() ? "관리자 편집 가능" : editable ? "일반 · 물품 편집" : currentUser ? "읽기 전용 · 게스트" : "읽기 전용 · 로그인 필요";
   els.saveItemBtn.disabled = !editable || itemPhoto.pending || activeOperations.has("save-item");
-  els.deleteItemBtn.disabled = !editable;
+  els.deleteItemBtn.disabled = !canEdit();
   const controls = els.itemModal.querySelectorAll("input, textarea, select, button[data-qty-delta]");
   controls.forEach((control) => {
     if (control.id === "itemImageInput") return;
@@ -2204,7 +2447,7 @@ function updateFormAccess() {
   syncItemModalSelectors();
   els.locationModal.querySelectorAll("input, textarea, select, button").forEach((control) => {
     const isClose = control.matches("[data-close-modal]");
-    if (!isClose) control.disabled = !editable;
+    if (!isClose) control.disabled = !canEdit();
   });
 }
 
@@ -2235,7 +2478,7 @@ function renderLocationImagePreview(src) {
 
 async function handleImageSelect(event) {
   const file = event.target.files?.[0];
-  if (!file || !canEdit()) return;
+  if (!file || !canChangeItems()) return;
   const request = itemPhoto = { pending: true, uploaded: false };
   els.saveItemBtn.disabled = true;
   event.target.value = "";
@@ -2244,7 +2487,7 @@ async function handleImageSelect(event) {
       throw new Error("15MB 이하의 JPEG, PNG, WebP, HEIC 사진을 선택해 주세요.");
     }
     const image = await readImageFile(file, 720, 0.72);
-    if (request !== itemPhoto || !canEdit()) return;
+    if (request !== itemPhoto || !canChangeItems()) return;
     tempImageData = image;
     request.uploaded = true;
     els.itemImageUrlInput.value = "";
@@ -2279,7 +2522,7 @@ async function handleLocationImageSelect(event) {
 }
 
 function clearItemImage() {
-  if (!canEdit()) return;
+  if (!canChangeItems()) return;
   itemPhoto = { pending: false, uploaded: false };
   updateFormAccess();
   tempImageData = null;
@@ -2392,7 +2635,7 @@ function readImageFile(file, maxSize = 720, quality = 0.72) {
 }
 
 function changeQty(delta) {
-  if (!canEdit()) return;
+  if (!canChangeItems()) return;
   const current = Number(els.itemQtyInput.value) || 0;
   els.itemQtyInput.value = Math.max(0, current + delta);
   els.itemQtyInput.classList.remove("is-changing");
@@ -2407,8 +2650,9 @@ function itemUnchanged(item) {
 
 async function saveItem() {
   if (activeOperations.has("save-item") || activeOperations.has("delete-item")) return;
-  if (!canEdit()) {
-    showDialog("관리자 권한 필요", "저장하려면 관리자 Google 계정으로 로그인해주세요.", { alertOnly: true });
+  if(memberGrant&&!canChangeItems()&&!await recheckMember())return;
+  if (!canChangeItems()) {
+    showDialog("편집 권한 필요", "일반 구성원 또는 관리자 계정으로 로그인해 주세요.", { alertOnly: true });
     return;
   }
 
@@ -2434,21 +2678,16 @@ async function saveItem() {
   if (!categories.length) categories = [CATEGORY_NONE];
   categories.forEach((category) => customCategories.add(category));
 
-  let targetLocation = els.itemLocationSelect.value;
-  let detail = els.itemDetailLocationInput.value.trim();
-  if (!targetLocation || !getAllLocationsFromData().some(l=>l.id===targetLocation &&
+  const {locationId:targetLocation,detail} = readItemPosition();
+  if (!targetLocation || detail==null || !getAllLocationsFromData().some(l=>l.id===targetLocation &&
     (!spaces.retired(l) || editingItem?.locationId===l.id))) {
     showDialog("보관 장소 필요", "목록에서 보관 장소를 선택해 주세요.", { alertOnly: true });
     return;
   }
-  // Changing only the quantity must not silently migrate a legacy record.
-  if (editingItem?.place.key && targetLocation === "lab" && detail === editingItem.address && name === editingItem.name) {
-    targetLocation = editingItem.locationId;
-    detail = editingItem.loc;
-  }
   const now = new Date().toISOString();
   const itemId = editingItem?.id || newRecordKey();
-  if (editingItem?.sourcePath !== targetLocation && inventoryRaw[targetLocation]?.[itemId]) {
+  const targetPath = editingItem?.locationId === targetLocation ? editingItem.sourcePath : targetLocation;
+  if (editingItem?.sourcePath !== targetPath && inventoryRaw[targetPath]?.[itemId]) {
     showDialog("이동할 수 없습니다", "같은 식별자의 물품이 이미 있습니다. 기존 물품을 확인해 주세요.", {alertOnly:true});
     return;
   }
@@ -2477,21 +2716,39 @@ async function saveItem() {
   else payload.createdAt = now;
 
   const restoreSaveButton = beginOperation("save-item", els.saveItemBtn, "물품 저장 중...");
+  let savedRef=targetPath+"/"+itemId;
   try {
-    const updates = { [`inventory/${targetLocation}/${itemId}`]: payload };
-    if (editingItem && editingItem.sourcePath !== targetLocation) {
-      updates[`inventory/${editingItem.sourcePath}/${editingItem.id}`] = null;
+    if(canEdit()){
+      const updates = { ["inventory/"+savedRef]: payload };
+      if (editingItem && editingItem.sourcePath !== targetPath) {
+        updates["inventory/"+editingItem.refKey] = null;
+      }
+      await dbUpdate(updates);
+    }else{
+      const {name,qty,locationId,loc,usage,project,categories,img}=payload;
+      const item={name,qty,locationId,loc,usage,project,categories};
+      if(!editingItem||img!==editingItem.img)item.img=img;
+      const result=await memberRequest(currentUser,{action:"save",source:editingItem?.refKey||null,
+        version:String(editingItem?.updatedAt||""),item});
+      savedRef=result.ref;
     }
-    await dbUpdate(updates);
-    markRecentItem(`${targetLocation}/${itemId}`);
-    if (findItemByRef(`${targetLocation}/${itemId}`)) renderItems();
+    markRecentItem(savedRef);
+    if (findItemByRef(savedRef)) renderItems();
     closeModal("itemModal");
     showToast(`「${name}」 물품을 ${moved ? "이동" : wasEditing ? "수정" : "추가"}했습니다.`, "success");
   } catch (error) {
-    console.error("물품 저장 실패", error);
+    if(memberGrant){
+      if(error.status===403||error.status===401){await lockMember();return}
+      showDialog("저장 실패",memberMessages[error.reason]||memberMessages.unavailable,{alertOnly:true});
+      return;
+    }
     showDialog("저장 실패", friendlyFirebaseError(error, "물품을 저장하지 못했습니다. 입력 내용은 그대로 유지됩니다."), { alertOnly: true });
+    return;
   } finally {
     restoreSaveButton();
+  }
+  if ((moved || !wasEditing) && (state.view==="map" || state.view==="admin")) {
+    spaces.openLocation(getLocation(targetLocation),detail,savedRef);
   }
 }
 
@@ -2721,7 +2978,7 @@ function updateConnectionUI() {
     message = "실시간 연결됨";
   }
   els.connectionStatus.dataset.state = status;
-  els.connectionStatusText.textContent = message + "  ·  " + (canEdit() ? "관리자" : "읽기 전용");
+  els.connectionStatusText.textContent = message + "  ·  " + (canEdit() ? "관리자" : memberGrant ? "일반 구성원" : "읽기 전용");
   document.body.dataset.connectionState = status;
 }
 
