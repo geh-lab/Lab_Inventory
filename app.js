@@ -677,7 +677,7 @@ function setView(view, options = {}) {
   });
   const titleMap = { dashboard: "대시보드", items: "물품 목록", map: "공간 맵", categories: "분류", admin: "관리자" };
   els.pageTitle.textContent = titleMap[view] || "Lab Inventory";
-  document.title = `${els.pageTitle.textContent} · GEH Lab`;
+  document.title = `${els.pageTitle.textContent} · GEH Lab Atlas`;
   if (changed) {
     window.scrollTo(0, 0);
     if (view === "items") renderItems();
