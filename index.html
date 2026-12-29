@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0d1715" />
   <title>로그인 · GEH Lab Atlas</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./studio.css?v=20261229-zones" />
+  <link rel="stylesheet" href="./studio.css?v=20261229-access" />
 </head>
 <body class="view-map theme-light">
   <main id="entry" aria-labelledby="entryTitle">
@@ -16,10 +16,17 @@
       <h1 id="entryTitle">GEH Lab Atlas</h1>
       <p class="entry-affiliation">충남대학교 시설환경원예학 연구실</p>
       <div class="entry-options">
-        <button type="button" id="entryGoogle" disabled><span data-icon="google" aria-hidden="true"></span>Google 로그인</button>
-        <button type="button" id="entryGuest" disabled aria-describedby="guestHelp"><span data-icon="user" aria-hidden="true"></span>게스트 로그인</button>
+        <button type="button" id="entryGoogle" disabled><span data-icon="google" aria-hidden="true"></span>관리자 Google 로그인</button>
+        <form id="guestForm" method="post" aria-labelledby="guestTitle">
+          <h2 id="guestTitle">게스트</h2>
+          <label for="guestId">아이디</label>
+          <input id="guestId" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required disabled />
+          <label for="guestPassword">비밀번호</label>
+          <input id="guestPassword" type="password" name="password" autocomplete="current-password" maxlength="4096" required disabled />
+          <button type="submit" id="entryGuest" disabled aria-describedby="guestHelp"><span data-icon="user" aria-hidden="true"></span>게스트 로그인</button>
+        </form>
       </div>
-      <p id="guestHelp">Google 계정은 관리자, 게스트는 조회 전용입니다.</p>
+      <p id="guestHelp">게스트는 공간과 물품을 조회만 할 수 있습니다.</p>
       <p id="entryStatus" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다…</p>
       <button type="button" id="entryRetry" hidden>다시 연결</button>
       <noscript>로그인하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
@@ -469,7 +476,7 @@
   <script defer src="./assets/walk/benches.js?v=20261229-zones"></script>
   <script defer src="./assets/walk/greenhouse-zones.js?v=20261229-zones"></script>
   <script defer src="./spaces.js?v=20261229-zones"></script>
-  <script defer src="./inventory-assistant.js?v=20261229-zones"></script>
-  <script defer src="./app.js?v=20261229-zones"></script>
+  <script defer src="./inventory-assistant.js?v=20261229-access"></script>
+  <script defer src="./app.js?v=20261229-access"></script>
 </body>
 </html>

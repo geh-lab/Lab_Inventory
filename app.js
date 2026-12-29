@@ -9,7 +9,9 @@ const firebaseConfig = {
 };
 
 // 관리자 이메일만 물품/공간을 추가·수정·삭제할 수 있습니다.
-// 관리자 계정을 바꾸려면 아래 배열의 이메일을 수정하세요.
+// Keep these identities in sync with Realtime Database rules and the assistant API.
+const ADMIN_EMAIL = "envlab1315@gmail.com";
+const GUEST_UID = "d305e735-aae2-4fee-a7aa-5eb5a1ec4509";
 const CATEGORY_NONE = "해당 없음";
 
 const DEFAULT_LOCATIONS = [
@@ -51,6 +53,7 @@ let copySource = null;
 let settingsRaw = { locations: {}, hiddenLocations: {}, categories: {}, hiddenCategories: {} };
 let customCategories = new Set(DEFAULT_CATEGORIES);
 let currentUser = null;
+let sessionProvider = null;
 let editingItem = null;
 let editingLocationId = null;
 let tempImageData = null;
@@ -87,6 +90,9 @@ const els = {
   entry: document.getElementById("entry"),
   entryGoogle: document.getElementById("entryGoogle"),
   entryGuest: document.getElementById("entryGuest"),
+  guestForm: document.getElementById("guestForm"),
+  guestId: document.getElementById("guestId"),
+  guestPassword: document.getElementById("guestPassword"),
   entryRetry: document.getElementById("entryRetry"),
   entryStatus: document.getElementById("entryStatus"),
   atlasApp: document.getElementById("atlasApp"),
@@ -209,7 +215,10 @@ function init() {
   applyTheme();
   hydrateIcons(els.entry);
   els.entryGoogle.addEventListener("click", () => enterAtlas(false));
-  els.entryGuest.addEventListener("click", () => enterAtlas(true));
+  els.guestForm.addEventListener("submit", event => {
+    event.preventDefault();
+    enterAtlas(true);
+  });
   els.entryRetry.addEventListener("click", initFirebase);
   initFirebase();
 }
@@ -217,6 +226,7 @@ function init() {
 function entryStatus(message = "", busy = false, retry = false) {
   els.entryStatus.textContent = message;
   els.entryGoogle.disabled = els.entryGuest.disabled = busy || retry;
+  els.guestId.disabled = els.guestPassword.disabled = busy || retry;
   els.entryRetry.hidden = !retry;
 }
 
@@ -503,7 +513,7 @@ async function initFirebase() {
     fb.remove = databaseModule.remove;
     fb.update = databaseModule.update;
     fb.signInWithPopup = authModule.signInWithPopup;
-    fb.signInAnonymously = authModule.signInAnonymously;
+    fb.signInWithEmailAndPassword = authModule.signInWithEmailAndPassword;
     fb.setPersistence = authModule.setPersistence;
     fb.browserSessionPersistence = authModule.browserSessionPersistence;
     fb.signOut = authModule.signOut;
@@ -513,7 +523,7 @@ async function initFirebase() {
     db = databaseModule.getDatabase(app);
     auth = authModule.getAuth(app);
     provider = new authModule.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
+    provider.setCustomParameters({ prompt: "select_account", login_hint: ADMIN_EMAIL });
 
     firebaseReady = true;
     firebaseError = null;
@@ -563,30 +573,58 @@ function watchConnection() {
 }
 
 function isVerifiedGoogleUser(user) {
-  return !!user?.email && !user.isAnonymous && user.emailVerified === true &&
+  return user?.email === ADMIN_EMAIL && !user.isAnonymous && user.emailVerified === true &&
     user.providerData?.some(provider => provider.providerId === "google.com") === true;
 }
 
 function watchAuth() {
-  fb.onAuthStateChanged(auth, (user) => {
-    const allowed = !!user?.uid && (user.isAnonymous === true || isVerifiedGoogleUser(user));
-    if (currentUser && (!allowed || currentUser.uid !== user.uid || currentUser.isAnonymous !== user.isAnonymous)) {
+  let generation = 0;
+  let refusal = "";
+  fb.onAuthStateChanged(auth, async (user) => {
+    const attempt = ++generation;
+    if (currentUser && currentUser !== user) {
       // Drop all listeners, form drafts, search results and the 3D iframe on session change.
       currentUser = null;
+      sessionProvider = null;
       els.atlasApp.hidden = true;
       els.entry.hidden = false;
       entryStatus("로그인 화면으로 돌아갑니다…", true);
       location.reload();
       return;
     }
-    if (!allowed) {
+    if (!user) {
       els.atlasApp.hidden = true;
       els.entry.hidden = false;
-      entryStatus(user ? "인증된 Google 계정이나 게스트로 다시 로그인해 주세요." : "");
+      entryStatus(refusal);
+      refusal = "";
       return;
     }
     if (currentUser) return;
+    entryStatus("로그인 권한을 확인하고 있습니다…", true);
+    let method;
+    try {
+      if (user.uid && !user.isAnonymous) method = (await user.getIdTokenResult()).signInProvider;
+    } catch {
+      refusal = "로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.";
+    }
+    if (attempt !== generation) return;
+    // A linked Google provider alone does not identify the current sign-in method.
+    const admin = method === "google.com" && isVerifiedGoogleUser(user);
+    const guest = method === "password" && user.uid === GUEST_UID;
+    if (!admin && !guest) {
+      refusal ||= method === "google.com"
+        ? "지정된 관리자 Google 계정으로만 로그인할 수 있습니다."
+        : "허용되지 않은 계정입니다. 다시 로그인해 주세요.";
+      try {
+        await fb.signOut(auth);
+      } catch {
+        if (attempt === generation) entryStatus("로그인 정보를 초기화하지 못했습니다. 페이지를 새로고침해 주세요.");
+      }
+      return;
+    }
+    sessionProvider = method;
     currentUser = user;
+    els.guestPassword.value = "";
     openWorkspace();
   });
 }
@@ -636,8 +674,16 @@ function watchSettings() {
 
 async function enterAtlas(guest) {
   if (!firebaseReady || currentUser || activeOperations.has("auth")) return;
-  if (!/^https?:$/.test(location.protocol)) {
-    entryStatus("웹 주소로 접속한 뒤 로그인해 주세요.");
+  if (location.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+    entryStatus("보안 연결(HTTPS)로 접속한 뒤 로그인해 주세요.");
+    return;
+  }
+  const id = els.guestId.value.trim();
+  const password = guest ? els.guestPassword.value : "";
+  els.guestPassword.value = "";
+  if (guest && (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !password.trim() || password.length > 4096)) {
+    entryStatus("게스트 아이디와 비밀번호를 입력해 주세요.");
+    (!id ? els.guestId : els.guestPassword).focus();
     return;
   }
   activeOperations.add("auth");
@@ -645,7 +691,7 @@ async function enterAtlas(guest) {
   try {
     if (guest) {
       await fb.setPersistence(auth, fb.browserSessionPersistence);
-      await fb.signInAnonymously(auth);
+      await fb.signInWithEmailAndPassword(auth, id + "@geh-atlas.vercel.app", password);
     } else {
       await fb.signInWithPopup(auth, provider);
     }
@@ -653,10 +699,10 @@ async function enterAtlas(guest) {
   } catch (error) {
     const disabled = ["auth/operation-not-allowed", "auth/admin-restricted-operation"].includes(error?.code);
     const message = disabled
-      ? (guest ? "게스트 로그인은 Firebase에서 익명 로그인을 켠 뒤 사용할 수 있습니다." : "Firebase에서 Google 로그인을 켜 주세요.")
+      ? (guest ? "게스트 로그인을 사용하려면 Firebase에서 이메일/비밀번호 로그인을 켜 주세요." : "Firebase에서 Google 로그인을 켜 주세요.")
       : friendlyFirebaseError(error, "로그인에 실패했습니다. 다시 시도해 주세요.");
     entryStatus(error?.code === "auth/popup-closed-by-user" ? "Google 로그인을 취소했습니다." : message);
-    (guest ? els.entryGuest : els.entryGoogle).focus();
+    (guest ? els.guestPassword : els.entryGoogle).focus();
   } finally {
     activeOperations.delete("auth");
   }
@@ -664,7 +710,7 @@ async function enterAtlas(guest) {
 
 async function handleAuthClick() {
   if (!currentUser || activeOperations.has("auth")) return;
-  const question = currentUser.isAnonymous ? "게스트 이용을 종료하고 로그인 화면으로 돌아갈까요?" : "현재 Google 계정에서 로그아웃하시겠습니까?";
+  const question = sessionProvider === "password" ? "게스트 이용을 종료하고 로그인 화면으로 돌아갈까요?" : "현재 Google 계정에서 로그아웃하시겠습니까?";
   if (!await showDialog("로그아웃", question)) return;
   activeOperations.add("auth");
   els.authBtn.disabled = true;
@@ -679,7 +725,7 @@ async function handleAuthClick() {
 }
 
 function isAdminUser(user = currentUser) {
-  return isVerifiedGoogleUser(user);
+  return sessionProvider === "google.com" && isVerifiedGoogleUser(user);
 }
 
 function canEdit() {
@@ -693,7 +739,7 @@ function updateAuthUI() {
   if (els.itemModal?.classList.contains("open") || els.locationModal?.classList.contains("open")) {
     updateFormAccess();
   }
-  const guest = currentUser?.isAnonymous;
+  const guest = sessionProvider === "password";
   document.body.classList.toggle("guest-mode", !!guest);
   if (guest) {
     els.authBtnText.textContent = "게스트 종료";
@@ -1513,7 +1559,7 @@ function renderAdminPanel() {
   const statusTitle = firebaseIssue ? "Firebase 연결 실패" : editable ? "관리자 모드" : loggedIn ? "읽기 전용 계정" : "로그인 필요";
   const statusDesc = firebaseIssue
     ? "화면 전환과 테마 변경은 사용할 수 있지만, Google 로그인과 Firebase 저장은 연결 복구 후 가능합니다."
-    : "Google 사용자에게 물품 및 3D 배치 관리 권한이 있습니다. 게스트는 조회만 가능합니다.";
+    : "지정된 관리자만 물품과 3D 배치를 관리할 수 있습니다. 게스트는 조회만 가능합니다.";
 
   const itemsByLocation = items.reduce((acc, item) => {
     if (!acc.has(item.locationId)) acc.set(item.locationId, []);
@@ -2681,6 +2727,10 @@ function updateConnectionUI() {
 
 function friendlyFirebaseError(error, fallback) {
   const code = String(error?.code || "").toLowerCase();
+  if (["auth/invalid-credential", "auth/invalid-login-credentials", "auth/invalid-email", "auth/user-not-found", "auth/wrong-password", "auth/user-disabled"].includes(code)) {
+    return "아이디 또는 비밀번호가 올바르지 않습니다.";
+  }
+  if (code === "auth/too-many-requests") return "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.";
   if (code === "auth/unauthorized-domain") {
     return `Google 로그인을 사용하려면 Firebase 인증 설정의 허용 도메인에 ${location.hostname} 주소를 추가해 주세요.`;
   }

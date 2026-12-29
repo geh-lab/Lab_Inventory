@@ -52,10 +52,25 @@ button:focus-visible, summary:focus-visible,input:focus-visible{outline:3px soli
 .entry-options svg {display:block;width:19px;height:19px;stroke-linecap:round}
 #entryGoogle {background:var(--solid);border-color:transparent;color:#fff}
 #entryGoogle:hover:enabled {background:#095e47}
+#guestForm {display:grid;gap:7px;min-width:0;text-align:left}
+#guestTitle {display:flex;align-items:center;gap:12px;margin:12px 0 1px;font-size:13px;font-weight:600;color:var(--nav)}
+#guestTitle::before,#guestTitle::after {content:"";height:1px;flex:1;background:var(--border)}
+#guestForm label {font-size:14px;font-weight:600;color:var(--text-secondary);margin-top:6px}
+#guestForm input {
+  min-width:0;width:100%;height:46px;font-size:16px;border:1px solid var(--border-strong);
+  border-radius:10px;padding:0 13px;background:var(--surface);color:var(--text);
+}
+#entryGuest {margin-top:11px}
 #entryGuest:hover:enabled {background:var(--surface-soft)}
 #guestHelp,#entryStatus {margin:16px 0 0;color:var(--nav);font-size:13px;line-height:1.55}
 #entryStatus:not(:empty) {color:var(--text-secondary);background:var(--surface-soft);border-radius:10px;padding:12px}
 #entryStatus:empty {margin:0}
+@media (max-height:685px) {
+  #entry {padding-block:12px}
+  .entry-panel {padding-block:20px}
+  .entry-mark {width:46px;height:46px;margin-bottom:10px}
+  .entry-options {margin-top:18px}
+}
 #entryRetry {padding:10px 12px;margin-top:6px;background:none;border:none;color:var(--accent);font-size:14px;font-weight:650}
 #mainContent {outline:none}
 .workspace svg, .modal-overlay svg {width:18px;height:18px;flex:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}

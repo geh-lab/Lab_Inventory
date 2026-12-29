@@ -67,7 +67,11 @@ module.exports=async function inventory(req,res) {
     });
     if(!session.ok)return fail(session.status===400?401:503);
     const user=(await session.json()).users?.[0];
-    if(!user?.localId || user.disabled || user.emailVerified!==true)return fail(401);
+    if(!user?.localId || user.disabled || user.emailVerified!==true || user.email!=="envlab1315@gmail.com")return fail(401);
+    // Only inspect the provider of the exact token accepted by Firebase above.
+    let claims;
+    try{claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"))}catch{return fail(401)}
+    if(claims?.sub!==user.localId || claims.aud!=="lab-inventory-b7a6b" || claims.firebase?.sign_in_provider!=="google.com")return fail(401);
     if(!admitted(user.localId))return fail(429);
     const result=await fetch(endpoint,{
       method:"POST",headers:{...headers,Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(15000),

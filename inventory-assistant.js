@@ -329,7 +329,7 @@ const inventoryAssistant=(()=>{
       answer(prompt,text);
     }else{
       let model=null;
-      if(currentUser && !currentUser.isAnonymous){
+      if(canEdit()){
         const user=currentUser;
         const task=request=new AbortController();
         const timer=setTimeout(()=>task.abort(),22000);
@@ -363,8 +363,8 @@ const inventoryAssistant=(()=>{
   }
   function reset(){
     clear();
-    const member=currentUser && !currentUser.isAnonymous;
-    mode.textContent=member?"로그인됨 · "+(canEdit()?"편집 가능":"읽기 전용"):"게스트 · 기본 검색";
+    const member=canEdit();
+    mode.textContent=member?"로그인됨 · 편집 가능":"게스트 · 기본 검색";
     byId("assistantNotice").textContent=member?"AI 연결 시 입력한 질문만 보냅니다. 사진은 보내지 않습니다.":"게스트는 AI 연결 없이 물품 위치와 수량을 검색할 수 있습니다.";
     say("어떤 물품을 찾으세요?","title");
     say("이름을 입력하면 보관 위치와 수량을 찾아드려요.");
